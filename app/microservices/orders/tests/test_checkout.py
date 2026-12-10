@@ -55,6 +55,7 @@ async def test_checkout_stock_conflict_returns_409_with_refs(client, respx_mock)
             "customer_name": "María Pérez",
             "customer_phone": "3001112222",
             "customer_city": "Bogotá",
+            "customer_address": "Calle 18 # 25-40",
         },
     )
     assert resp.status_code == 409
@@ -79,6 +80,7 @@ async def test_checkout_whatsapp_null_when_business_unreachable(client, respx_mo
             "customer_name": "María Pérez",
             "customer_phone": "3001112222",
             "customer_city": "Bogotá",
+            "customer_address": "Calle 18 # 25-40",
         },
     )
     assert resp.status_code == 201
@@ -101,6 +103,7 @@ async def test_checkout_unpriced_line_reports_precios_por_confirmar(client, resp
             "customer_name": "María Pérez",
             "customer_phone": "3001112222",
             "customer_city": "Bogotá",
+            "customer_address": "Calle 18 # 25-40",
         },
     )
     assert resp.status_code == 201

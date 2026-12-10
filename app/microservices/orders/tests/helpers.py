@@ -79,6 +79,7 @@ async def checkout_order(client, respx_mock, token, ref="VW-158", **overrides):
         "customer_name": "María Pérez",
         "customer_phone": "300 111 2222",
         "customer_city": "Bogotá",
+        "customer_address": "Calle 18 # 25-40",
     }
     payload.update(overrides)
     return await client.post("/orders", json=payload)

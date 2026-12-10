@@ -1,11 +1,15 @@
 import { lazy, Suspense } from "react";
-import { Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
 import { Layout } from "./components/Layout";
+import { ScrollToTop } from "./components/ScrollToTop";
+import { PageviewTracker } from "./components/PageviewTracker";
 import { Home } from "./pages/Home";
 import { Catalog } from "./pages/Catalog";
 import { Product } from "./pages/Product";
 import { Cart } from "./pages/Cart";
 import { OrderConfirmation } from "./pages/OrderConfirmation";
+import { Track } from "./pages/Track";
+import { Account as CustomerAccount } from "./pages/Account";
 import { About } from "./pages/About";
 import { Cookies } from "./pages/Cookies";
 import { ApiDocs } from "./pages/ApiDocs";
@@ -34,6 +38,9 @@ const Account = lazy(() =>
 const Messages = lazy(() =>
   import("./admin/Messages").then((m) => ({ default: m.Messages })),
 );
+const Visits = lazy(() =>
+  import("./admin/Visits").then((m) => ({ default: m.Visits })),
+);
 
 function AdminFallback() {
   return <p className="p-6 text-body text-muted">Cargando...</p>;
@@ -42,6 +49,8 @@ function AdminFallback() {
 export function App() {
   return (
     <AdminAuthProvider>
+      <PageviewTracker />
+      <ScrollToTop />
       <Routes>
         <Route element={<Layout />}>
           <Route path="/" element={<Home />} />
@@ -49,6 +58,9 @@ export function App() {
           <Route path="/producto/:slug" element={<Product />} />
           <Route path="/carrito" element={<Cart />} />
           <Route path="/pedido/:code" element={<OrderConfirmation />} />
+          <Route path="/seguimiento" element={<Track />} />
+          <Route path="/cuenta" element={<CustomerAccount />} />
+          <Route path="/registro" element={<Navigate to="/cuenta" replace />} />
           <Route path="/nosotros" element={<About />} />
           <Route path="/api" element={<ApiDocs />} />
           <Route path="/cookies" element={<Cookies />} />
@@ -62,6 +74,14 @@ export function App() {
             element={
               <Suspense fallback={<AdminFallback />}>
                 <Dashboard />
+              </Suspense>
+            }
+          />
+          <Route
+            path="visitas"
+            element={
+              <Suspense fallback={<AdminFallback />}>
+                <Visits />
               </Suspense>
             }
           />

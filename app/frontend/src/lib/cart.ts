@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { trackEvent } from "./analytics";
 import { api, ApiError } from "./api";
-import type { Cart, CartSource, CheckoutResponse } from "../types";
+import { customerQueryKey } from "./customer";
+import type { Cart, CartSource, CheckoutResponse, CouponPreview } from "../types";
 
 const CART_TOKEN_KEY = "si_cart_token";
 
@@ -69,6 +71,8 @@ export function useSetCartItem() {
       ref: string;
       quantity: number;
       source?: CartSource;
+      /** Only for the visit analytics label; the API is keyed by ref. */
+      slug?: string;
     }) => {
       const token = await ensureToken();
       try {
@@ -87,7 +91,12 @@ export function useSetCartItem() {
         throw error;
       }
     },
-    onSuccess: (cart) => {
+    onSuccess: (cart, input) => {
+      // Only a product newly added to the cart counts, not a quantity change on the cart page.
+      const before = queryClient.getQueryData<Cart>(cartQueryKey);
+      if (!before?.items.some((item) => item.ref === input.ref)) {
+        trackEvent("cart_add", input.slug ?? input.ref);
+      }
       queryClient.setQueryData(cartQueryKey, cart);
     },
   });
@@ -119,6 +128,16 @@ export function useClearCart() {
   });
 }
 
+/** What the signed-in customer's coupon takes off the current cart. */
+export function useCouponPreview(cart: Cart | undefined, signedIn: boolean) {
+  return useQuery({
+    queryKey: ["coupon", cart?.token, cart?.subtotal],
+    queryFn: () => api.post<CouponPreview>("/v1/coupons/check", { cart_token: cart!.token }),
+    enabled: signedIn && !!cart && cart.items.length > 0,
+    staleTime: 0,
+  });
+}
+
 export function useCheckout() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -126,6 +145,8 @@ export function useCheckout() {
       customer_name: string;
       customer_phone: string;
       customer_city: string;
+      customer_address: string;
+      customer_neighborhood?: string;
       notes?: string;
     }) => {
       const token = await ensureToken();
@@ -137,6 +158,7 @@ export function useCheckout() {
     onSuccess: () => {
       setCartToken(null);
       queryClient.invalidateQueries({ queryKey: cartQueryKey });
+      queryClient.invalidateQueries({ queryKey: customerQueryKey });
     },
   });
 }

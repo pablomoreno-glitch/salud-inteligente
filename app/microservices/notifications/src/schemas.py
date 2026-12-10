@@ -1,6 +1,6 @@
-from datetime import datetime
+from datetime import date, datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, EmailStr, Field
 
 
 class OrderLine(BaseModel):
@@ -13,9 +13,19 @@ class OrderCreatedEvent(BaseModel):
     customer_name: str
     customer_phone: str
     customer_city: str
+    customer_address: str | None = None
+    customer_neighborhood: str | None = None
     items: list[OrderLine] = Field(min_length=1)
     total: int | None = None
     has_unpriced: bool = False
+
+
+class CouponIssuedEvent(BaseModel):
+    name: str
+    email: EmailStr
+    code: str
+    percent: int
+    expires_on: date
 
 
 class NotificationOut(BaseModel):

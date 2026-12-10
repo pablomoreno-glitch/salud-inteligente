@@ -83,7 +83,7 @@ export function Product() {
 
   function handleAddToCart() {
     setCartItem.mutate(
-      { ref: item!.ref, quantity, source: "catalog" },
+      { ref: item!.ref, quantity, source: "catalog", slug: item!.slug },
       { onSuccess: () => setAdded(true) },
     );
   }

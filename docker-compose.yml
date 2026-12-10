@@ -90,6 +90,9 @@ services:
       INVENTORY_URL: http://inventory:9203
       BUSINESS_URL: http://business:9201
       NOTIFICATIONS_URL: http://notifications:9206
+      COUPON_PERCENT: ${COUPON_PERCENT:-5}
+      COUPON_VALID_DAYS: ${COUPON_VALID_DAYS:-30}
+      COUPON_EXCLUDED_REFS: ${COUPON_EXCLUDED_REFS-PP-001}
 
   notifications:
     <<: *service-common
@@ -104,6 +107,12 @@ services:
       TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
       TWILIO_FROM_NUMBER: ${TWILIO_FROM_NUMBER:-}
       TWILIO_MESSAGING_SERVICE_SID: ${TWILIO_MESSAGING_SERVICE_SID:-}
+      # Email (welcome coupons). Without these, registering answers that the email could not be sent.
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
       ORDER_SMS_TO: ${ORDER_SMS_TO:-+573043486001,+573245710972}
 
   advisor:

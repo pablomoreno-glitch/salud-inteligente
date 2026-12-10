@@ -13,7 +13,7 @@ class OrderController extends Controller
 
     public function store(Request $request): JsonResponse
     {
-        return $this->client->forward('POST', config('services.internal.orders_url'), 'orders', body: $request->all());
+        return $this->client->forward('POST', config('services.internal.orders_url'), 'orders', body: $request->all(), headers: ServiceClient::customerHeaders($request));
     }
 
     public function track(Request $request, string $code): JsonResponse

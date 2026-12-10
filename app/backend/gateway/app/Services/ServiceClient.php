@@ -4,6 +4,7 @@ namespace App\Services;
 
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 
 /**
@@ -19,11 +20,24 @@ class ServiceClient
     public const ADVISOR_TIMEOUT = 70;
 
     /**
+     * The signed-in customer's token, for the orders service to check.
+     *
+     * @return array<string, string>
+     */
+    public static function customerHeaders(Request $request): array
+    {
+        $token = $request->header('X-Customer-Token');
+
+        return is_string($token) && $token !== '' ? ['X-Customer-Token' => $token] : [];
+    }
+
+    /**
      * Forward a request to an upstream service and return its response
      * (status and JSON body) unchanged.
      *
      * @param  array<string, mixed>  $query
      * @param  array<string, mixed>|null  $body
+     * @param  array<string, string>  $headers
      */
     public function forward(
         string $method,
@@ -32,6 +46,7 @@ class ServiceClient
         array $query = [],
         ?array $body = null,
         int $timeout = self::DEFAULT_TIMEOUT,
+        array $headers = [],
     ): JsonResponse {
         if (! $baseUrl) {
             return response()->json(['error' => 'Servicio no disponible'], 503);
@@ -44,6 +59,7 @@ class ServiceClient
         }
 
         $request = Http::withHeaders([
+            ...$headers,
             'X-Internal-Token' => (string) config('services.internal.internal_token'),
             'Accept' => 'application/json',
         ])->timeout($timeout);

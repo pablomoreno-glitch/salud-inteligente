@@ -1,22 +1,16 @@
 import { useState } from "react";
-import { X } from "lucide-react";
+import { Check, MessageCircle, X } from "lucide-react";
 import { useAdminOrder, useAdminOrders, useUpdateOrderStatus } from "./queries";
 import { formatDate, formatDateTime, formatPrice } from "../lib/format";
-import type { OrderStatus } from "../types";
+import { customerWhatsappUrl, isFinal, STATUS_DETAILS, STATUS_LABELS, STATUS_STEPS } from "../lib/orderStatus";
+import type { Order, OrderStatus } from "../types";
 import { ErrorState } from "../components/ErrorState";
 import { Skeleton } from "../components/Skeleton";
-
-const STATUS_LABELS: Record<OrderStatus, string> = {
-  pending: "Pendiente",
-  confirmed: "Confirmado",
-  shipped: "Enviado",
-  delivered: "Entregado",
-  cancelled: "Cancelado",
-};
 
 const STATUS_STYLES: Record<OrderStatus, string> = {
   pending: "bg-warn/10 text-warn",
   confirmed: "bg-leaf/10 text-leaf",
+  preparing: "bg-leaf/10 text-leaf",
   shipped: "bg-leaf/10 text-leaf",
   delivered: "bg-forest/10 text-forest",
   cancelled: "bg-danger/10 text-danger",
@@ -24,27 +18,8 @@ const STATUS_STYLES: Record<OrderStatus, string> = {
 
 const TABS: { value: string; label: string }[] = [
   { value: "", label: "Todos" },
-  { value: "pending", label: "Pendiente" },
-  { value: "confirmed", label: "Confirmado" },
-  { value: "shipped", label: "Enviado" },
-  { value: "delivered", label: "Entregado" },
-  { value: "cancelled", label: "Cancelado" },
+  ...[...STATUS_STEPS, "cancelled" as const].map((value) => ({ value, label: STATUS_LABELS[value] })),
 ];
-
-function nextTransitions(status: OrderStatus): OrderStatus[] {
-  const forward: Record<OrderStatus, OrderStatus | null> = {
-    pending: "confirmed",
-    confirmed: "shipped",
-    shipped: "delivered",
-    delivered: null,
-    cancelled: null,
-  };
-  const next = forward[status];
-  const options: OrderStatus[] = [];
-  if (next) options.push(next);
-  if (status !== "delivered" && status !== "cancelled") options.push("cancelled");
-  return options;
-}
 
 function StatusPill({ status }: { status: OrderStatus }) {
   return (
@@ -54,10 +29,91 @@ function StatusPill({ status }: { status: OrderStatus }) {
   );
 }
 
+/** Moves an order through its life: click a status to set it. */
+function StatusStepper({ order }: { order: Order }) {
+  const updateStatus = useUpdateOrderStatus();
+  // Delivering or cancelling cannot be undone, so those ask for a second click.
+  const [confirming, setConfirming] = useState<OrderStatus | null>(null);
+  const current = STATUS_STEPS.indexOf(order.status);
+  const closed = isFinal(order.status);
+
+  function choose(status: OrderStatus) {
+    if (isFinal(status) && confirming !== status) {
+      setConfirming(status);
+      return;
+    }
+    setConfirming(null);
+    updateStatus.mutate({ id: order.id, status });
+  }
+
+  return (
+    <div className="rounded-card border border-line bg-white p-4">
+      <p className="text-body font-semibold text-ink">Estado del pedido</p>
+      <p className="text-meta text-muted">
+        {closed ? "Este pedido ya está cerrado." : "Toca un estado para actualizarlo. El cliente lo ve con su código."}
+      </p>
+      <div className="mt-3 space-y-1">
+        {STATUS_STEPS.map((step, index) => {
+          const isCurrent = index === current;
+          const done = current >= index;
+          return (
+            <button
+              key={step}
+              type="button"
+              onClick={() => choose(step)}
+              disabled={closed || isCurrent || updateStatus.isPending}
+              aria-current={isCurrent ? "step" : undefined}
+              className={`flex w-full items-center gap-3 rounded-control px-3 py-2 text-left text-body ${
+                isCurrent ? "bg-sage font-semibold text-forest" : "text-ink enabled:hover:bg-sage/50"
+              }`}
+            >
+              <span
+                className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-meta ${
+                  done ? "border-leaf bg-leaf text-white" : "border-line bg-white text-muted"
+                }`}
+              >
+                {done ? <Check size={14} strokeWidth={2.5} aria-hidden="true" /> : index + 1}
+              </span>
+              {confirming === step
+                ? `Toca otra vez para marcar como ${STATUS_LABELS[step].toLowerCase()}`
+                : STATUS_LABELS[step]}
+            </button>
+          );
+        })}
+      </div>
+      {updateStatus.isError && (
+        <p role="alert" className="mt-2 text-meta text-danger">{updateStatus.error.message}</p>
+      )}
+      <div className="mt-4 flex flex-wrap gap-2">
+        <a
+          href={customerWhatsappUrl(
+            order.customer_phone,
+            `Hola ${order.customer_name}, te escribimos de Salud Inteligente sobre tu pedido ${order.code}. ` +
+              `Estado: ${STATUS_LABELS[order.status]}. ${STATUS_DETAILS[order.status]}`,
+          )}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-2 rounded-pill bg-leaf px-4 py-2 text-body font-medium text-white hover:bg-leaf/90"
+        >
+          <MessageCircle size={16} strokeWidth={1.75} /> Avisar al cliente
+        </a>
+        {!closed && (
+          <button
+            type="button"
+            onClick={() => choose("cancelled")}
+            disabled={updateStatus.isPending}
+            className="rounded-pill border border-danger px-4 py-2 text-body font-medium text-danger hover:bg-danger hover:text-white"
+          >
+            {confirming === "cancelled" ? "Confirmar cancelación" : "Cancelar pedido"}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function OrderDetail({ id, onClose }: { id: number; onClose: () => void }) {
   const order = useAdminOrder(id);
-  const updateStatus = useUpdateOrderStatus();
-  const [confirmCancel, setConfirmCancel] = useState(false);
 
   return (
     <div className="fixed inset-0 z-50">
@@ -78,14 +134,21 @@ function OrderDetail({ id, onClose }: { id: number; onClose: () => void }) {
         {order.data && (
           <div className="mt-4 space-y-4">
             <div>
-              <p className="font-display text-h4 font-bold text-forest">{order.data.code}</p>
+              <p className="font-display text-h4 font-bold lining-nums text-forest">{order.data.code}</p>
               <StatusPill status={order.data.status} />
             </div>
+
+            <StatusStepper order={order.data} />
 
             <div className="rounded-card border border-line bg-white p-4 text-body">
               <p><span className="text-muted">Cliente: </span>{order.data.customer_name}</p>
               <p><span className="text-muted">Celular: </span>{order.data.customer_phone}</p>
               <p><span className="text-muted">Ciudad: </span>{order.data.customer_city}</p>
+              <p>
+                <span className="text-muted">Dirección: </span>
+                {[order.data.customer_address, order.data.customer_neighborhood].filter(Boolean).join(", ") ||
+                  "No registrada"}
+              </p>
               {order.data.notes && (
                 <p><span className="text-muted">Notas: </span>{order.data.notes}</p>
               )}
@@ -103,6 +166,12 @@ function OrderDetail({ id, onClose }: { id: number; onClose: () => void }) {
                   </div>
                 ))}
               </div>
+              {order.data.discount > 0 && (
+                <div className="mt-2 flex justify-between text-body text-leaf">
+                  <span>Cupón {order.data.coupon_code}</span>
+                  <span>-{formatPrice(order.data.discount)}</span>
+                </div>
+              )}
               <div className="mt-2 flex justify-between border-t border-line pt-2 text-body-lg font-semibold">
                 <span>Total</span>
                 <span>{formatPrice(order.data.total)}</span>
@@ -121,32 +190,6 @@ function OrderDetail({ id, onClose }: { id: number; onClose: () => void }) {
               </ul>
             </div>
 
-            <div className="flex flex-wrap gap-2">
-              {nextTransitions(order.data.status).map((status) => (
-                <button
-                  key={status}
-                  type="button"
-                  onClick={() => {
-                    if (status === "cancelled" && !confirmCancel) {
-                      setConfirmCancel(true);
-                      return;
-                    }
-                    updateStatus.mutate({ id: order.data!.id, status });
-                    setConfirmCancel(false);
-                  }}
-                  disabled={updateStatus.isPending}
-                  className={`rounded-pill px-4 py-2 text-body font-medium ${
-                    status === "cancelled"
-                      ? "border border-danger text-danger hover:bg-danger hover:text-white"
-                      : "bg-forest text-white hover:bg-forest/90"
-                  }`}
-                >
-                  {status === "cancelled" && confirmCancel
-                    ? "Confirmar cancelación"
-                    : `Marcar como ${STATUS_LABELS[status].toLowerCase()}`}
-                </button>
-              ))}
-            </div>
           </div>
         )}
       </div>

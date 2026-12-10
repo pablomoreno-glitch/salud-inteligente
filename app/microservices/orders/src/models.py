@@ -57,7 +57,14 @@ class Order(Base):
     customer_name: Mapped[str] = mapped_column(String, nullable=False)
     customer_phone: Mapped[str] = mapped_column(String, nullable=False)
     customer_city: Mapped[str] = mapped_column(String, nullable=False)
+    customer_address: Mapped[str | None] = mapped_column(String, nullable=True)
+    customer_neighborhood: Mapped[str | None] = mapped_column(String, nullable=True)
     notes: Mapped[str | None] = mapped_column(String, nullable=True)
+    customer_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # None for guests
+    # subtotal - discount = total. Orders older than coupons have no subtotal.
+    subtotal: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    discount: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    coupon_code: Mapped[str | None] = mapped_column(String, nullable=True)
     total: Mapped[int | None] = mapped_column(Integer, nullable=True)
     has_unpriced: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
@@ -98,3 +105,48 @@ class OrderStatusHistory(Base):
     at: Mapped[datetime] = mapped_column(DateTime, default=_now)
 
     order: Mapped[Order] = relationship(back_populates="history")
+
+
+class Customer(Base):
+    """A customer account. Creating one is the only way to get the welcome coupon."""
+
+    __tablename__ = "customers"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String, nullable=False)
+    email: Mapped[str] = mapped_column(String, unique=True, nullable=False)
+    phone: Mapped[str] = mapped_column(String, unique=True, nullable=False)  # ten digits
+    password_hash: Mapped[str] = mapped_column(String, nullable=False)
+    failed_logins: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    consented_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    # Last time the coupon email went out, so repeated sign-ups cannot flood an inbox.
+    email_sent_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+    coupon: Mapped["Coupon"] = relationship(back_populates="customer", lazy="selectin", uselist=False)
+
+
+class CustomerSession(Base):
+    """A signed-in customer. Only the hash of the token is stored."""
+
+    __tablename__ = "customer_sessions"
+
+    token_hash: Mapped[str] = mapped_column(String, primary_key=True)
+    customer_id: Mapped[int] = mapped_column(Integer, ForeignKey("customers.id"), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+
+class Coupon(Base):
+    """Single-use discount for an account's first purchase, redeemed by the order in order_code."""
+
+    __tablename__ = "coupons"
+
+    code: Mapped[str] = mapped_column(String, primary_key=True)
+    customer_id: Mapped[int] = mapped_column(Integer, ForeignKey("customers.id"), unique=True, nullable=False)
+    percent: Mapped[int] = mapped_column(Integer, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    order_code: Mapped[str | None] = mapped_column(String, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+    customer: Mapped[Customer] = relationship(back_populates="coupon")

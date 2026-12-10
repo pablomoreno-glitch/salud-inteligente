@@ -26,7 +26,7 @@ vi.mock("../lib/queries", () => ({
 function renderPromo(whatsapp: string | null = "573043486001") {
   const sendMessage = vi.fn();
   render(
-    <MemoryRouter>
+    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <AdvisorContext.Provider value={{ sendMessage } as unknown as AdvisorContextValue}>
         <KefirPromo whatsapp={whatsapp} />
       </AdvisorContext.Provider>

@@ -18,7 +18,7 @@ export function ProductCard({ product, source = "catalog" }: ProductCardProps) {
     event.preventDefault();
     event.stopPropagation();
     setCartItem.mutate(
-      { ref: product.ref, quantity: 1, source },
+      { ref: product.ref, quantity: 1, source, slug: product.slug },
       {
         onSuccess: () => {
           setConfirmed(true);

@@ -116,4 +116,98 @@ async def test_long_orders_are_trimmed_to_two_sms_segments(make_client):
 async def test_status_reports_configuration(make_client):
     async with make_client(**TWILIO_ENV) as client:
         status = (await client.get("/status", headers=AUTH)).json()
-    assert status == {"sms_configured": True, "order_sms_to": ["+573043486001", "+573245710972"]}
+    assert status == {
+        "sms_configured": True,
+        "sms_missing": [],
+        "order_sms_to": ["+573043486001", "+573245710972"],
+        "email_configured": False,
+    }
+
+
+async def test_status_names_the_missing_twilio_variables(make_client):
+    async with make_client(TWILIO_ACCOUNT_SID="ACtest") as client:
+        status = (await client.get("/status", headers=AUTH)).json()
+    assert status["sms_configured"] is False
+    assert status["sms_missing"] == ["TWILIO_AUTH_TOKEN", "TWILIO_FROM_NUMBER"]
+
+
+@respx.mock
+async def test_resend_only_texts_the_phones_that_missed_it(make_client):
+    route = respx.post(TWILIO_URL).mock(
+        side_effect=[
+            httpx.Response(400, json={"code": 21608, "message": "Unverified number"}),
+            httpx.Response(201, json={"sid": "SM2"}),
+            httpx.Response(201, json={"sid": "SM3"}),
+        ]
+    )
+    async with make_client(**TWILIO_ENV) as client:
+        await client.post("/events/order-created", json=EVENT, headers=AUTH)
+        response = await client.post("/orders/SI-000007/resend", headers=AUTH)
+        again = await client.post("/orders/SI-000007/resend", headers=AUTH)
+        unknown = await client.post("/orders/SI-999999/resend", headers=AUTH)
+    assert response.status_code == again.status_code == 200
+    assert route.call_count == 3
+    assert "573043486001" in route.calls.last.request.content.decode()
+    assert unknown.status_code == 404
+
+
+async def test_sms_includes_the_delivery_address(make_client):
+    async with make_client() as client:
+        response = await client.post(
+            "/events/order-created", json={**EVENT, "customer_address": "Calle 18 # 25-40"}, headers=AUTH
+        )
+    assert "Entrega: Calle 18 # 25-40" in response.json()[0]["body"]
+
+
+COUPON = {"name": "Ana\nPérez", "email": "ana@example.com", "code": "SALUD-ABCD2345", "percent": 10, "expires_on": "2027-01-09"}
+SMTP_ENV = {"SMTP_HOST": "smtp.test", "SMTP_USERNAME": "u", "SMTP_PASSWORD": "p", "EMAIL_FROM": "tienda@example.com"}
+
+
+async def test_coupon_email_without_smtp_is_skipped(make_client):
+    async with make_client() as client:
+        response = await client.post("/events/coupon-issued", json=COUPON, headers=AUTH)
+    assert response.json()["status"] == "skipped"
+
+
+async def test_coupon_email_is_sent_and_the_code_is_not_logged(make_client, monkeypatch):
+    sent = []
+
+    class FakeSMTP:
+        def __init__(self, host, port, timeout):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+        def starttls(self, context):
+            sent.append("tls")
+
+        def login(self, user, password):
+            sent.append("login")
+
+        def send_message(self, message):
+            sent.append(message)
+
+    monkeypatch.setattr("smtplib.SMTP", FakeSMTP)
+    async with make_client(**SMTP_ENV) as client:
+        response = await client.post("/events/coupon-issued", json=COUPON, headers=AUTH)
+        sms_only = (await client.get("/notifications?channel=sms", headers=AUTH)).json()
+    assert response.json()["status"] == "sent"
+    assert "SALUD-ABCD2345" not in response.text
+    assert sms_only["total"] == 0
+    assert sent[:2] == ["tls", "login"]
+    assert sent[2]["To"] == "ana@example.com"
+    assert "SALUD-ABCD2345" in sent[2].get_body(("plain",)).get_content()
+
+
+async def test_smtp_errors_are_recorded(make_client, monkeypatch):
+    def refuse(*args, **kwargs):
+        raise OSError("down")
+
+    monkeypatch.setattr("smtplib.SMTP", refuse)
+    async with make_client(**SMTP_ENV) as client:
+        response = await client.post("/events/coupon-issued", json=COUPON, headers=AUTH)
+    assert response.json()["status"] == "failed"

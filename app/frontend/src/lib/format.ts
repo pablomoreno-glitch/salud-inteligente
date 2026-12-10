@@ -26,7 +26,10 @@ const dateTimeFormatter = new Intl.DateTimeFormat("es-CO", {
 });
 
 export function formatDate(iso: string): string {
-  const date = new Date(iso);
+  // A bare "YYYY-MM-DD" is a calendar day. `new Date()` reads it as UTC midnight, which is
+  // the previous evening in Colombia, so build it as a local date instead.
+  const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  const date = day ? new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3])) : new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
   return dateFormatter.format(date);
 }

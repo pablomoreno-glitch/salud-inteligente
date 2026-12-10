@@ -55,6 +55,15 @@ export function Cookies() {
         ))}
       </div>
 
+      <h2 className="mt-10 text-body-lg font-semibold text-ink">Estadísticas de visitas</h2>
+      <p className="mt-2 text-body text-muted">
+        Contamos las visitas de forma anónima para saber qué páginas y productos sirven: qué páginas
+        se ven, cuánto tiempo, desde qué sitio llegas, si usas celular o computador y qué opción de
+        contacto tocas. Cada visita usa un identificador aleatorio que vive solo en la memoria de la
+        página y desaparece al recargarla. Para esto no usamos cookies ni el almacenamiento del
+        navegador, no guardamos tu IP y no se puede saber quién eres.
+      </p>
+
       <h2 className="mt-10 text-body-lg font-semibold text-ink">Cómo cambiar tu elección</h2>
       <p className="mt-2 text-body text-muted">
         Puedes cambiarla cuando quieras desde el botón de cookies en la esquina inferior izquierda,
@@ -70,9 +79,10 @@ export function Cookies() {
 
       <h2 className="mt-10 text-body-lg font-semibold text-ink">Datos de tus pedidos</h2>
       <p className="mt-2 text-body text-muted">
-        Cuando haces un pedido guardamos tu nombre, celular y ciudad para poder entregarlo y
-        contactarte. Esa información no se guarda en tu navegador sino en nuestros servidores, y la
-        usamos solo para gestionar tu pedido.
+        Cuando haces un pedido guardamos tu nombre, celular, ciudad y dirección para poder entregarlo
+        y contactarte. Si creas una cuenta, guardamos también tu correo y tu contraseña cifrada, y
+        en tu navegador un identificador de sesión. Tus datos se guardan en nuestros servidores y los
+        usamos solo para gestionar tu cuenta, tu cupón y tus pedidos.
       </p>
     </div>
   );

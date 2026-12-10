@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import type {
   AdminDashboard,
@@ -11,6 +11,7 @@ import type {
   Order,
   OrderStatus,
   StockRow,
+  VisitAnalytics,
 } from "../types";
 
 export function useDashboard(days: number) {
@@ -20,16 +21,33 @@ export function useDashboard(days: number) {
   });
 }
 
+export function useVisitAnalytics(days: number) {
+  return useQuery({
+    queryKey: ["admin", "analytics", days],
+    queryFn: () => api.get<VisitAnalytics>(`/admin/analytics?days=${days}`, true),
+    placeholderData: keepPreviousData,
+  });
+}
+
 export function useOrderSms() {
   return useQuery({
     queryKey: ["admin", "notifications"],
     queryFn: async () => {
       const [status, latest] = await Promise.all([
         api.get<NotificationStatus>("/admin/notifications/status", true),
-        api.get<{ items: OrderNotification[]; total: number }>("/admin/notifications?limit=1", true),
+        api.get<{ items: OrderNotification[]; total: number }>("/admin/notifications?channel=sms&limit=1", true),
       ]);
       return { status, last: latest.items[0] ?? null, total: latest.total };
     },
+  });
+}
+
+export function useResendOrderSms() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (code: string) =>
+      api.post<OrderNotification[]>(`/admin/notifications/${code}/resend`, undefined, true),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin", "notifications"] }),
   });
 }
 

@@ -86,6 +86,8 @@ async def notify_order_created(order: dict) -> None:
         "customer_name": order["customer_name"],
         "customer_phone": order["customer_phone"],
         "customer_city": order["customer_city"],
+        "customer_address": order["customer_address"],
+        "customer_neighborhood": order["customer_neighborhood"],
         "items": [{"name": i["name"], "quantity": i["quantity"]} for i in order["items"]],
         "total": order["total"],
         "has_unpriced": order["has_unpriced"],
@@ -98,3 +100,18 @@ async def notify_order_created(order: dict) -> None:
             response.raise_for_status()
     except Exception as exc:  # noqa: BLE001 - fire-and-forget by design
         logger.warning("No se pudo notificar el pedido %s: %s", order["code"], exc)
+
+
+async def send_coupon_email(name: str, email: str, code: str, percent: int, expires_on: str) -> bool:
+    """Ask the notifications service to email a coupon. True only if it was really sent."""
+    event = {"name": name, "email": email, "code": code, "percent": percent, "expires_on": expires_on}
+    try:
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            response = await client.post(
+                f"{settings.NOTIFICATIONS_URL}/events/coupon-issued", json=event, headers=_headers()
+            )
+            response.raise_for_status()
+            return response.json().get("status") == "sent"
+    except Exception as exc:  # noqa: BLE001 - the caller reports "not sent" to the customer
+        logger.warning("No se pudo enviar el cupón por correo: %s", exc)
+        return False

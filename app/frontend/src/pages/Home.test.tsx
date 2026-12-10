@@ -56,7 +56,7 @@ function stubMedia(matching: string[]) {
 function renderHome() {
   return render(
     <AdvisorContext.Provider value={{ open: vi.fn(), sendMessage: vi.fn() } as unknown as AdvisorContextValue}>
-      <MemoryRouter>
+      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         <Home />
       </MemoryRouter>
     </AdvisorContext.Provider>,
@@ -77,7 +77,7 @@ describe("Home with reduced motion", () => {
     }));
     const { container } = render(
       <AdvisorContext.Provider value={{ open: vi.fn(), sendMessage: vi.fn() } as unknown as AdvisorContextValue}>
-        <MemoryRouter>
+        <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
           <Home />
         </MemoryRouter>
       </AdvisorContext.Provider>,

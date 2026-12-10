@@ -65,6 +65,7 @@ Use `http`, not `https`: Cloudflare terminates TLS and the containers talk plain
 | `CLOUDFLARE_TUNNEL_TOKEN` | The token of `salud-tunnel`, the long string after `--token` on the tunnel's install screen |
 | `ANTHROPIC_API_KEY` | Advisor chat; without it the advisor answers with an error and the rest works |
 | `TWILIO_*`, `ORDER_SMS_TO` | Optional order SMS; empty means the messages are recorded as skipped |
+| `SMTP_*`, `EMAIL_FROM` | Optional coupon email; empty means the sign-up is saved and no email goes out |
 | `BUSINESS_*` | Contact details shown on the site |
 
 Read the admin password with `grep ADMIN_ ~/salud/.env`.
@@ -98,7 +99,7 @@ Edit the file with `nano ~/salud/.env`, then recreate only the containers that r
 
 ```bash
 dc up -d advisor          # ANTHROPIC_API_KEY, CLAUDE_MODEL
-dc up -d notifications    # TWILIO_*, ORDER_SMS_TO
+dc up -d notifications    # TWILIO_*, ORDER_SMS_TO, SMTP_*, EMAIL_FROM
 dc up -d business         # BUSINESS_*
 dc up -d gateway          # ADMIN_*, ROOT_DOMAIN
 dc up -d cloudflared      # CLOUDFLARE_TUNNEL_TOKEN

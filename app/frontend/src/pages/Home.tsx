@@ -240,6 +240,21 @@ export function Home() {
 
       <KefirPromo whatsapp={business.data?.contacts.whatsapp ?? null} />
 
+      <section className="mx-auto max-w-6xl px-4 pt-12 sm:px-6">
+        <div className="flex flex-col items-start gap-5 rounded-tile bg-sage p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
+          <div>
+            <h2 className="font-display text-h4 font-bold text-forest">Crea tu cuenta y recibe un cupón</h2>
+            <p className="mt-1 text-body-lg text-muted">Te llega al correo, para tu primera compra.</p>
+          </div>
+          <Link
+            to="/cuenta"
+            className="shrink-0 rounded-pill bg-forest px-6 py-3 text-body-lg font-medium text-white hover:bg-forest/90"
+          >
+            Quiero mi cupón
+          </Link>
+        </div>
+      </section>
+
       <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
         {viral.isLoading && (
           <>

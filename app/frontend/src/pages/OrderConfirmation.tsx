@@ -1,6 +1,8 @@
 import { useMemo } from "react";
 import { Link, useParams } from "react-router-dom";
 import { MessageCircle } from "lucide-react";
+import { CashOnDelivery } from "../components/CashOnDelivery";
+import { ReviewLinks } from "../components/ReviewLinks";
 import type { CheckoutResponse } from "../types";
 import { formatPrice } from "../lib/format";
 
@@ -20,7 +22,17 @@ export function OrderConfirmation() {
   return (
     <div className="mx-auto max-w-2xl px-4 py-12 sm:px-6">
       <p className="text-meta text-muted">Pedido recibido</p>
-      <h1 className="mt-1 font-display text-h2 font-bold text-forest">{code}</h1>
+      <h1 className="mt-1 font-display text-h2 font-bold lining-nums text-forest">{code}</h1>
+
+      <p className="mt-3 text-body-lg text-muted">
+        Guarda este código: con él y tu celular puedes ver el estado de tu pedido.
+      </p>
+      <Link
+        to={`/seguimiento?codigo=${code ?? ""}`}
+        className="mt-4 inline-block rounded-pill border border-forest px-5 py-2.5 text-body font-medium text-forest hover:bg-forest hover:text-white"
+      >
+        Ver estado del pedido
+      </Link>
 
       {!checkoutResponse && (
         <p className="mt-4 text-body text-muted">
@@ -54,13 +66,34 @@ export function OrderConfirmation() {
                 </p>
               </div>
             ))}
+            {checkoutResponse.order.discount > 0 && (
+              <div className="flex items-center justify-between text-body text-leaf">
+                <span>Descuento ({checkoutResponse.order.coupon_code})</span>
+                <span>-{formatPrice(checkoutResponse.order.discount)}</span>
+              </div>
+            )}
             <div className="flex items-center justify-between border-t border-line pt-3">
-              <span className="text-body-lg font-semibold text-ink">Total</span>
+              <span className="text-body-lg font-semibold text-ink">Pagas al recibir</span>
               <span className="text-h4 font-semibold text-ink">
                 {formatPrice(checkoutResponse.order.total)}
               </span>
             </div>
           </div>
+
+          {checkoutResponse.order.customer_address && (
+            <p className="mt-4 text-body text-muted">
+              Entrega en{" "}
+              <span className="font-medium text-ink">
+                {[
+                  checkoutResponse.order.customer_address,
+                  checkoutResponse.order.customer_neighborhood,
+                  checkoutResponse.order.customer_city,
+                ]
+                  .filter(Boolean)
+                  .join(", ")}
+              </span>
+            </p>
+          )}
 
           {checkoutResponse.whatsapp_url ? (
             <a
@@ -79,6 +112,9 @@ export function OrderConfirmation() {
           )}
         </>
       )}
+
+      <CashOnDelivery className="mt-8" />
+      <ReviewLinks className="mt-4" />
 
       <Link
         to="/catalogo"

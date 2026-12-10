@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Trash2 } from "lucide-react";
-import { useCart, useCheckout, useRemoveCartItem, useSetCartItem } from "../lib/cart";
+import { useCart, useCheckout, useCouponPreview, useRemoveCartItem, useSetCartItem } from "../lib/cart";
+import { useCustomer } from "../lib/customer";
 import { formatPrice } from "../lib/format";
+import { CashOnDelivery } from "../components/CashOnDelivery";
 import { QuantityStepper } from "../components/QuantityStepper";
 import { EmptyState } from "../components/EmptyState";
 import { ErrorState } from "../components/ErrorState";
@@ -13,6 +15,8 @@ interface FormState {
   customer_name: string;
   customer_phone: string;
   customer_city: string;
+  customer_address: string;
+  customer_neighborhood: string;
   notes: string;
 }
 
@@ -20,6 +24,8 @@ const EMPTY_FORM: FormState = {
   customer_name: "",
   customer_phone: "",
   customer_city: "",
+  customer_address: "",
+  customer_neighborhood: "",
   notes: "",
 };
 
@@ -28,17 +34,32 @@ export function Cart() {
   const setCartItem = useSetCartItem();
   const removeCartItem = useRemoveCartItem();
   const checkout = useCheckout();
+  const customer = useCustomer();
+  const coupon = useCouponPreview(cart.data, !!customer.data);
   const navigate = useNavigate();
 
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [errors, setErrors] = useState<Partial<Record<keyof FormState, string>>>({});
   const [stockErrorRefs, setStockErrorRefs] = useState<string[] | null>(null);
 
+  // A signed-in customer does not type the name and phone again.
+  const account = customer.data;
+  useEffect(() => {
+    if (!account) return;
+    setForm((f) => ({
+      ...f,
+      customer_name: f.customer_name || account.name,
+      customer_phone: f.customer_phone || account.phone,
+    }));
+  }, [account]);
+
   function validate(): boolean {
     const nextErrors: Partial<Record<keyof FormState, string>> = {};
     if (!form.customer_name.trim()) nextErrors.customer_name = "Ingresa tu nombre.";
     if (!form.customer_phone.trim()) nextErrors.customer_phone = "Ingresa tu celular.";
     if (!form.customer_city.trim()) nextErrors.customer_city = "Ingresa tu ciudad.";
+    if (form.customer_address.trim().length < 5)
+      nextErrors.customer_address = "Ingresa la dirección completa de entrega.";
     setErrors(nextErrors);
     return Object.keys(nextErrors).length === 0;
   }
@@ -53,6 +74,8 @@ export function Cart() {
         customer_name: form.customer_name.trim(),
         customer_phone: form.customer_phone.trim(),
         customer_city: form.customer_city.trim(),
+        customer_address: form.customer_address.trim(),
+        customer_neighborhood: form.customer_neighborhood.trim() || undefined,
         notes: form.notes.trim() || undefined,
       },
       {
@@ -110,6 +133,8 @@ export function Cart() {
       </div>
     );
   }
+
+  const preview = account ? coupon.data : undefined;
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
@@ -228,6 +253,42 @@ export function Cart() {
         </div>
 
         <div>
+          <label htmlFor="customer_address" className="block text-body font-medium text-ink">
+            Dirección de entrega
+          </label>
+          <input
+            id="customer_address"
+            type="text"
+            autoComplete="street-address"
+            placeholder="Calle 18 # 25-40, apto 301"
+            maxLength={160}
+            value={form.customer_address}
+            onChange={(event) => setForm((f) => ({ ...f, customer_address: event.target.value }))}
+            className="mt-1 w-full rounded-control border border-line px-3 py-2 text-body outline-none focus-visible:border-leaf"
+          />
+          {errors.customer_address && (
+            <p className="mt-1 text-meta text-danger">{errors.customer_address}</p>
+          )}
+        </div>
+
+        <div>
+          <label htmlFor="customer_neighborhood" className="block text-body font-medium text-ink">
+            Barrio (opcional)
+          </label>
+          <input
+            id="customer_neighborhood"
+            type="text"
+            maxLength={80}
+            value={form.customer_neighborhood}
+            onChange={(event) => setForm((f) => ({ ...f, customer_neighborhood: event.target.value }))}
+            className="mt-1 w-full rounded-control border border-line px-3 py-2 text-body outline-none focus-visible:border-leaf"
+          />
+          {errors.customer_neighborhood && (
+            <p className="mt-1 text-meta text-danger">{errors.customer_neighborhood}</p>
+          )}
+        </div>
+
+        <div>
           <label htmlFor="notes" className="block text-body font-medium text-ink">
             Notas (opcional)
           </label>
@@ -238,6 +299,29 @@ export function Cart() {
             onChange={(event) => setForm((f) => ({ ...f, notes: event.target.value }))}
             className="mt-1 w-full rounded-control border border-line px-3 py-2 text-body outline-none focus-visible:border-leaf"
           />
+        </div>
+
+        {preview && preview.discount > 0 && (
+          <p role="status" className="rounded-card border border-leaf px-4 py-3 text-body text-forest">
+            Tu cupón de {preview.percent}% se aplica solo: ahorras {formatPrice(preview.discount)}.
+          </p>
+        )}
+        {customer.data === null && (
+          <p className="text-body text-muted">
+            <Link to="/cuenta" state={{ from: "/carrito" }} className="text-leaf underline">
+              Crea tu cuenta
+            </Link>{" "}
+            y recibe un cupón para tu primera compra.
+          </p>
+        )}
+
+        <CashOnDelivery />
+
+        <div className="flex items-center justify-between border-t border-line pt-4">
+          <span className="text-body-lg font-semibold text-ink">Pagas al recibir</span>
+          <span className="text-h4 font-semibold text-ink">
+            {formatPrice(preview ? preview.total : data.subtotal)}
+          </span>
         </div>
 
         {checkout.isError && !stockErrorRefs && (

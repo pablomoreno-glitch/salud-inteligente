@@ -11,7 +11,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { useDashboard, useOrderSms } from "./queries";
+import { useDashboard, useOrderSms, useResendOrderSms } from "./queries";
 import { formatDate, formatNumber, formatPercent, formatPrice } from "../lib/format";
 import { ErrorState } from "../components/ErrorState";
 import { Skeleton } from "../components/Skeleton";
@@ -22,6 +22,10 @@ const SMS_STATUS_LABEL = { sent: "enviado", failed: "falló", skipped: "no envia
 
 function OrderSmsCard() {
   const sms = useOrderSms();
+  const resend = useResendOrderSms();
+  const last = sms.data?.last;
+  const missing = sms.data?.status.sms_missing ?? [];
+  const pendingCode = last && last.status !== "sent" ? last.order_code : null;
   return (
     <div className="rounded-card border border-line bg-white p-4">
       <h2 className="text-body-lg font-semibold text-ink">SMS de pedidos</h2>
@@ -37,6 +41,21 @@ function OrderSmsCard() {
               ? `Último: ${sms.data.last.order_code ?? "sin pedido"}, ${SMS_STATUS_LABEL[sms.data.last.status]}`
               : "Aún no se ha enviado ninguno."}
           </p>
+          {missing.length > 0 && (
+            <p className="break-words text-meta text-muted">Falta en el servidor: {missing.join(", ")}</p>
+          )}
+          {last?.status === "failed" && <p className="break-words text-meta text-danger">{last.error}</p>}
+          {resend.isError && <p role="alert" className="text-meta text-danger">{resend.error.message}</p>}
+          {sms.data.status.sms_configured && pendingCode && (
+            <button
+              type="button"
+              onClick={() => resend.mutate(pendingCode)}
+              disabled={resend.isPending}
+              className="text-leaf hover:underline disabled:opacity-60"
+            >
+              {resend.isPending ? "Enviando..." : `Reenviar SMS de ${pendingCode}`}
+            </button>
+          )}
         </div>
       ) : (
         <div className="mt-3">
@@ -127,7 +146,7 @@ export function Dashboard() {
             value={formatPercent(orders.advisor_share)}
           />
           <KpiTile
-            label="Pendientes"
+            label="Por confirmar"
             value={formatNumber(orders.by_status.pending ?? 0)}
           />
         </div>

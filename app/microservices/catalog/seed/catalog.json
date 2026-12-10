@@ -11991,6 +11991,42 @@
    "has_photo": true,
    "is_active": true,
    "sort_order": -1
+  },
+  {
+   "ref": "PP-001",
+   "slug": "entero-balance-probioticos-sobres-x-10-pp-001",
+   "name": "Entero-Balance Probióticos 55,5 g - Caja x 10 sobres",
+   "brand": "Heel Colombia (MedibiotiX)",
+   "supplier": "Previpharma",
+   "category": "polvos",
+   "need": "digestion",
+   "type": "Probiótico",
+   "format": "Polvo en sobres",
+   "presentation": "Caja x 10 sobres (55,5 g)",
+   "is_viral": false,
+   "is_trending": false,
+   "invima": "SD2022-0004656",
+   "benefits": [
+    "Acompaña el equilibrio de la flora intestinal",
+    "Ayuda a una buena digestión",
+    "Apoya las defensas"
+   ],
+   "description": "Suplemento probiótico en polvo con cepas vivas beneficiosas, pensado para acompañar el equilibrio de la flora intestinal, la digestión y las defensas. Venta libre. Modo de uso: vía oral, seguir las indicaciones del empaque. Precauciones: Mantener fuera del alcance de los niños. Consultar al médico si tiene condiciones médicas. Este producto es un suplemento dietario, no es un medicamento.",
+   "advisor_tags": [
+    "Probióticos",
+    "Flora intestinal",
+    "Digestión",
+    "Defensas"
+   ],
+   "image": "entero-balance-probioticos-sobres-x-10-pp-001.webp",
+   "price": 80000,
+   "cost_price": 78509,
+   "supplier_store_price": 96925,
+   "market_price": null,
+   "market_source": null,
+   "has_photo": true,
+   "is_active": true,
+   "sort_order": 300
   }
  ]
 }
