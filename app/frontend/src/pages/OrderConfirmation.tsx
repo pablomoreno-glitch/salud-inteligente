@@ -19,16 +19,19 @@ export function OrderConfirmation() {
     }
   }, [code]);
 
+  // A reload in another tab only knows the short code, which also needs the phone.
+  const trackingCode = checkoutResponse?.order.tracking_code ?? code ?? "";
+
   return (
     <div className="mx-auto max-w-2xl px-4 py-12 sm:px-6">
       <p className="text-meta text-muted">Pedido recibido</p>
-      <h1 className="mt-1 font-display text-h2 font-bold lining-nums text-forest">{code}</h1>
+      <h1 className="mt-1 font-display text-h2 font-bold lining-nums text-forest">{trackingCode}</h1>
 
       <p className="mt-3 text-body-lg text-muted">
-        Guarda este código: con él y tu celular puedes ver el estado de tu pedido.
+        Guarda este código: con él ves en tiempo real en qué va tu pedido.
       </p>
       <Link
-        to={`/seguimiento?codigo=${code ?? ""}`}
+        to={`/seguimiento?codigo=${trackingCode}`}
         className="mt-4 inline-block rounded-pill border border-forest px-5 py-2.5 text-body font-medium text-forest hover:bg-forest hover:text-white"
       >
         Ver estado del pedido

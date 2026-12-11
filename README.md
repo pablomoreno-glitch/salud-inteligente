@@ -72,7 +72,7 @@ Todas las respuestas son JSON; los errores tienen la forma `{"error": "mensaje e
 | DELETE | `/v1/cart/{token}/items/{ref}` | Quitar un producto | 60 |
 | DELETE | `/v1/cart/{token}/items` | Vaciar el carrito | 60 |
 | POST | `/v1/orders` | Confirmar el pedido (devuelve el código y el enlace de WhatsApp) | 10 |
-| GET | `/v1/orders/track/{code}?phone=` | Seguimiento de un pedido | 30 |
+| GET | `/v1/orders/track/{code}` | Seguimiento de un pedido con su código completo, o con el corto y `?phone=` | 30 |
 | POST | `/v1/customers/register` | Crear una cuenta y recibir su cupón por correo | 5 |
 | POST | `/v1/customers/login` | Iniciar sesión con correo o celular | 5 |
 | GET | `/v1/customers/me` | Tu cuenta y tu cupón (`X-Customer-Token`) | 120 |

@@ -69,7 +69,7 @@ Route::post('/v1/orders', [OrderController::class, 'store'])
     ->middleware('throttle:checkout');
 
 Route::get('/v1/orders/track/{code}', [OrderController::class, 'track'])
-    ->where('code', 'SI-[0-9]+')
+    ->where('code', 'SI-[0-9]+(-[2-9A-Z]{6})?')
     ->middleware('throttle:tracking');
 
 Route::post('/v1/customers/register', [CustomerController::class, 'register'])

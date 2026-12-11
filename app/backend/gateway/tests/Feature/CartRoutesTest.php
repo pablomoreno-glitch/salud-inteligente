@@ -34,4 +34,12 @@ class CartRoutesTest extends TestCase
         $this->getJson('/api/v1/orders/track/not-a-code')->assertNotFound();
         Http::assertNothingSent();
     }
+
+    public function test_order_tracking_takes_a_tracking_code_without_a_phone(): void
+    {
+        Http::fake(['*' => Http::response(['code' => 'SI-000003', 'status' => 'shipped'], 200)]);
+
+        $this->getJson('/api/v1/orders/track/SI-000003-K7QF9M')->assertOk()->assertJson(['status' => 'shipped']);
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), 'orders/track/SI-000003-K7QF9M'));
+    }
 }

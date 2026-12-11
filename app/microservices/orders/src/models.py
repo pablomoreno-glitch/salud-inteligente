@@ -1,3 +1,4 @@
+import secrets
 import uuid
 from datetime import datetime, timezone
 
@@ -20,6 +21,15 @@ def _now() -> datetime:
 
 def _uuid() -> str:
     return str(uuid.uuid4())
+
+
+# No vowels or look-alikes: a customer may have to read or type it.
+TRACKING_ALPHABET = "23456789BCDFGHJKMNPQRSTVWXYZ"
+TRACKING_KEY_LENGTH = 6
+
+
+def new_tracking_key() -> str:
+    return "".join(secrets.choice(TRACKING_ALPHABET) for _ in range(TRACKING_KEY_LENGTH))
 
 
 class Cart(Base):
@@ -53,6 +63,8 @@ class Order(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     code: Mapped[str] = mapped_column(String, unique=True, nullable=True)
+    # Order codes are consecutive, so anyone could guess them. This random part proves who asks.
+    tracking_key: Mapped[str | None] = mapped_column(String, nullable=True, default=new_tracking_key)
     status: Mapped[str] = mapped_column(String, nullable=False, default="pending")
     customer_name: Mapped[str] = mapped_column(String, nullable=False)
     customer_phone: Mapped[str] = mapped_column(String, nullable=False)
@@ -76,6 +88,11 @@ class Order(Base):
     history: Mapped[list["OrderStatusHistory"]] = relationship(
         back_populates="order", cascade="all, delete-orphan", lazy="selectin"
     )
+
+    @property
+    def tracking_code(self) -> str:
+        """What the customer follows the order with, such as SI-000123-K7QF9M."""
+        return f"{self.code}-{self.tracking_key}"
 
 
 class OrderItem(Base):

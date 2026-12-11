@@ -145,6 +145,8 @@ export interface OrderHistoryEntry {
 export interface Order {
   id: number;
   code: string;
+  /** The order code plus a random part: whoever has it can follow the order. */
+  tracking_code: string;
   status: OrderStatus;
   customer_name: string;
   customer_phone: string;
@@ -167,7 +169,7 @@ export interface Order {
 /** The public view of an order: no personal data. */
 export type TrackedOrder = Pick<
   Order,
-  "code" | "status" | "items" | "subtotal" | "discount" | "total" | "has_unpriced" | "created_at" | "updated_at" | "history"
+  "code" | "tracking_code" | "status" | "items" | "subtotal" | "discount" | "total" | "has_unpriced" | "created_at" | "updated_at" | "history"
 >;
 
 export interface CouponPreview {

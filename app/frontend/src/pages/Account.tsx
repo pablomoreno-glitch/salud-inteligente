@@ -217,7 +217,7 @@ function Profile({ customer }: { customer: CustomerAccount }) {
         {orders.data?.map((order) => (
           <li key={order.code}>
             <Link
-              to={`/seguimiento?codigo=${order.code}`}
+              to={`/seguimiento?codigo=${order.tracking_code}`}
               className="flex items-center justify-between gap-4 rounded-card border border-line bg-white p-4 hover:border-leaf"
             >
               <span>

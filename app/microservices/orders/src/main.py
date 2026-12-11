@@ -1,4 +1,5 @@
 import re
+import secrets
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from urllib.parse import quote
@@ -26,6 +27,7 @@ from src.security import require_internal
 STATUS_SEQUENCE = ["pending", "confirmed", "preparing", "shipped", "delivered"]
 REVENUE_STATUSES = ("confirmed", "preparing", "shipped", "delivered")
 ALL_STATUSES = STATUS_SEQUENCE + ["cancelled"]
+TRACKING_RE = re.compile(r"^(SI-\d+)(?:-([2-9A-Z]{6}))?$")
 PHONE_RE = re.compile(r"^\d{7,20}$")
 
 
@@ -80,6 +82,7 @@ def serialize_order(order: Order) -> dict:
     return {
         "id": order.id,
         "code": order.code,
+        "tracking_code": order.tracking_code,
         "status": order.status,
         "customer_name": order.customer_name,
         "customer_phone": order.customer_phone,
@@ -106,7 +109,7 @@ def serialize_tracking(order: Order) -> dict:
     """What a customer sees when following an order: no name, phone, address or notes."""
     full = serialize_order(order)
     public = (
-        "code", "status", "items", "subtotal", "discount", "total",
+        "code", "tracking_code", "status", "items", "subtotal", "discount", "total",
         "has_unpriced", "created_at", "updated_at", "history",
     )
     return {key: full[key] for key in public}
@@ -177,7 +180,8 @@ async def active_products_by_ref(refs: list[str]) -> dict:
 
 
 def build_order_summary(
-    order_code: str, items: list[dict], total: int | None, has_unpriced: bool, name: str, city: str, address: str
+    order_code: str, items: list[dict], total: int | None, has_unpriced: bool, name: str, city: str, address: str,
+    tracking_code: str,
 ) -> str:
     lines = [f"¡Hola! Quiero confirmar mi pedido {order_code}:"]
     for item in items:
@@ -189,6 +193,7 @@ def build_order_summary(
     lines.append(f"Cliente: {name}")
     lines.append(f"Entrega: {address}, {city}")
     lines.append("Pago: contra entrega")
+    lines.append(f"Código de seguimiento: {tracking_code}")
     return "\n".join(lines)
 
 
@@ -201,9 +206,10 @@ def build_whatsapp_url(
     name: str,
     city: str,
     address: str,
+    tracking_code: str,
 ) -> str:
     digits = normalize_digits(whatsapp_number)
-    summary = build_order_summary(order_code, items, total, has_unpriced, name, city, address)
+    summary = build_order_summary(order_code, items, total, has_unpriced, name, city, address, tracking_code)
     return f"https://wa.me/{digits}?text={quote(summary)}"
 
 
@@ -427,7 +433,8 @@ async def checkout(
     whatsapp_url = None
     if whatsapp_number:
         whatsapp_url = build_whatsapp_url(
-            whatsapp_number, code, order_items_data, total, has_unpriced, name, city, delivery_address
+            whatsapp_number, code, order_items_data, total, has_unpriced, name, city, delivery_address,
+            order.tracking_code,
         )
 
     serialized = serialize_order(order)
@@ -436,10 +443,19 @@ async def checkout(
 
 
 @app.get("/orders/track/{code}")
-async def track_order(code: str, phone: str, db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(Order).where(Order.code == code))
-    order = result.scalar_one_or_none()
-    if order is None or local_phone(phone) != local_phone(order.customer_phone):
+async def track_order(code: str, phone: str = "", db: AsyncSession = Depends(get_db)):
+    """Follow an order with its tracking code, or with its order code plus the phone that placed it."""
+    match = TRACKING_RE.match(code)
+    order = None
+    if match:
+        order = (await db.execute(select(Order).where(Order.code == match[1]))).scalar_one_or_none()
+    if order is None:
+        raise HTTPException(404, "Pedido no encontrado")
+    if match[2]:
+        allowed = secrets.compare_digest(match[2], order.tracking_key)
+    else:
+        allowed = len(local_phone(phone)) >= 7 and local_phone(phone) == local_phone(order.customer_phone)
+    if not allowed:
         raise HTTPException(404, "Pedido no encontrado")
     return serialize_tracking(order)
 

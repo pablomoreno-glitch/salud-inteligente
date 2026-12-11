@@ -1,4 +1,4 @@
-from sqlalchemy import inspect, text
+from sqlalchemy import inspect, select, text, update
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
 from sqlalchemy.orm import declarative_base
 from sqlalchemy.pool import StaticPool
@@ -23,6 +23,7 @@ ADDED_COLUMNS = {
         "subtotal": "INTEGER",
         "discount": "INTEGER NOT NULL DEFAULT 0",
         "coupon_code": "VARCHAR",
+        "tracking_key": "VARCHAR",
     }
 }
 
@@ -36,10 +37,21 @@ def _add_missing_columns(sync_conn) -> None:
                 sync_conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {sql_type}"))
 
 
+def _add_missing_tracking_keys(sync_conn) -> None:
+    """Give a tracking key to the orders placed before they existed."""
+    from src.models import Order, new_tracking_key
+
+    orders = Order.__table__
+    missing = sync_conn.execute(select(orders.c.id).where(orders.c.tracking_key.is_(None))).scalars().all()
+    for order_id in missing:
+        sync_conn.execute(update(orders).where(orders.c.id == order_id).values(tracking_key=new_tracking_key()))
+
+
 async def init_db() -> None:
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
         await conn.run_sync(_add_missing_columns)
+        await conn.run_sync(_add_missing_tracking_keys)
 
 
 async def get_db():

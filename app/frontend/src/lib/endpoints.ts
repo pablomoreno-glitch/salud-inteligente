@@ -176,8 +176,8 @@ export const endpoints: ApiEndpoint[] = [
     method: "GET",
     path: "/v1/orders/track/{code}",
     description:
-      "Estado de un pedido por código, validando el celular (phone=). Estados: pending (recibido), confirmed, preparing, shipped (en camino), delivered y cancelled.",
-    example: `{ "code": "SI-000123", "status": "preparing", "history": [{ "to_status": "pending", "at": "2026-12-10T15:00:00Z" }] }`,
+      "Estado de un pedido con su código de seguimiento (SI-000123-K7QF9M), o con el código corto y el celular (phone=). Estados: pending (recibido), confirmed, preparing, shipped (en camino), delivered y cancelled.",
+    example: `{ "code": "SI-000123", "tracking_code": "SI-000123-K7QF9M", "status": "preparing", "history": [{ "to_status": "pending", "at": "2026-12-10T15:00:00Z" }] }`,
     group: "Carrito y pedidos",
   },
   {

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Check, MessageCircle, X } from "lucide-react";
 import { useAdminOrder, useAdminOrders, useUpdateOrderStatus } from "./queries";
 import { formatDate, formatDateTime, formatPrice } from "../lib/format";
-import { customerWhatsappUrl, isFinal, STATUS_DETAILS, STATUS_LABELS, STATUS_STEPS } from "../lib/orderStatus";
+import { customerWhatsappUrl, isFinal, STATUS_DETAILS, STATUS_LABELS, STATUS_STEPS, trackingUrl } from "../lib/orderStatus";
 import type { Order, OrderStatus } from "../types";
 import { ErrorState } from "../components/ErrorState";
 import { Skeleton } from "../components/Skeleton";
@@ -89,7 +89,8 @@ function StatusStepper({ order }: { order: Order }) {
           href={customerWhatsappUrl(
             order.customer_phone,
             `Hola ${order.customer_name}, te escribimos de Salud Inteligente sobre tu pedido ${order.code}. ` +
-              `Estado: ${STATUS_LABELS[order.status]}. ${STATUS_DETAILS[order.status]}`,
+              `Estado: ${STATUS_LABELS[order.status]}. ${STATUS_DETAILS[order.status]} ` +
+              `Síguelo aquí: ${trackingUrl(order.tracking_code)}`,
           )}
           target="_blank"
           rel="noopener noreferrer"
@@ -108,6 +109,38 @@ function StatusStepper({ order }: { order: Order }) {
           </button>
         )}
       </div>
+    </div>
+  );
+}
+
+/** The customer's live tracking link, ready to send. */
+function TrackingLink({ code }: { code: string }) {
+  const [copied, setCopied] = useState(false);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(trackingUrl(code));
+      setCopied(true);
+    } catch {
+      // Clipboard blocked: the link next to the button still works.
+    }
+  }
+
+  return (
+    <div className="flex items-center justify-between gap-4 rounded-card border border-line bg-white p-4">
+      <div className="min-w-0">
+        <p className="text-body font-semibold text-ink">Código de seguimiento</p>
+        <a href={trackingUrl(code)} target="_blank" rel="noopener noreferrer" className="text-body text-leaf underline">
+          {code}
+        </a>
+      </div>
+      <button
+        type="button"
+        onClick={copy}
+        className="shrink-0 rounded-pill border border-forest px-4 py-2 text-body font-medium text-forest hover:bg-forest hover:text-white"
+      >
+        {copied ? "Copiado" : "Copiar enlace"}
+      </button>
     </div>
   );
 }
@@ -139,6 +172,7 @@ function OrderDetail({ id, onClose }: { id: number; onClose: () => void }) {
             </div>
 
             <StatusStepper order={order.data} />
+            <TrackingLink code={order.data.tracking_code} />
 
             <div className="rounded-card border border-line bg-white p-4 text-body">
               <p><span className="text-muted">Cliente: </span>{order.data.customer_name}</p>
