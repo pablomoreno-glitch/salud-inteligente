@@ -5,6 +5,7 @@ import { CashOnDelivery } from "../components/CashOnDelivery";
 import { ReviewLinks } from "../components/ReviewLinks";
 import type { CheckoutResponse } from "../types";
 import { formatPrice } from "../lib/format";
+import { shippingLabel } from "../lib/shipping";
 
 export function OrderConfirmation() {
   const { code } = useParams<{ code: string }>();
@@ -73,6 +74,12 @@ export function OrderConfirmation() {
               <div className="flex items-center justify-between text-body text-leaf">
                 <span>Descuento ({checkoutResponse.order.coupon_code})</span>
                 <span>-{formatPrice(checkoutResponse.order.discount)}</span>
+              </div>
+            )}
+            {shippingLabel(checkoutResponse.order) && (
+              <div className="flex items-center justify-between text-body text-ink">
+                <span>Domicilio</span>
+                <span>{shippingLabel(checkoutResponse.order)}</span>
               </div>
             )}
             <div className="flex items-center justify-between border-t border-line pt-3">

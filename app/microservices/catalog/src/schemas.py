@@ -43,6 +43,8 @@ class ProductOut(BaseModel):
     brand: str | None
     # Public price found online for the same product; shown as a reference when higher than ours.
     market_price: int | None
+    # Shipping weight: the measured one, or an estimate from the presentation.
+    weight_g: int
     is_viral: bool
     is_trending: bool
     is_active: bool
@@ -77,6 +79,7 @@ class ProductPatch(BaseModel):
     is_active: bool | None = None
     name: str | None = None
     benefits: list[str] | None = None
+    weight_g: int | None = Field(default=None, gt=0, le=100_000)
 
     @field_validator("price", "cost_price")
     @classmethod

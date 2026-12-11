@@ -1,3 +1,4 @@
+import { routeUrl, shippingLabel } from "../lib/shipping";
 import { useState } from "react";
 import { Check, MessageCircle, X } from "lucide-react";
 import { useAdminOrder, useAdminOrders, useUpdateOrderStatus } from "./queries";
@@ -182,7 +183,27 @@ function OrderDetail({ id, onClose }: { id: number; onClose: () => void }) {
                 <span className="text-muted">Dirección: </span>
                 {[order.data.customer_address, order.data.customer_neighborhood].filter(Boolean).join(", ") ||
                   "No registrada"}
+                {order.data.customer_address && (
+                  <>
+                    {" "}
+                    <a
+                      href={routeUrl(order.data)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="whitespace-nowrap font-medium text-leaf underline"
+                    >
+                      Ver ruta
+                    </a>
+                  </>
+                )}
               </p>
+              {order.data.weight_g != null && (
+                <p>
+                  <span className="text-muted">Envío: </span>
+                  {order.data.distance_km != null && `${order.data.distance_km.toLocaleString("es-CO")} km aprox., `}
+                  {(order.data.weight_g / 1000).toLocaleString("es-CO", { maximumFractionDigits: 1 })} kg
+                </p>
+              )}
               {order.data.notes && (
                 <p><span className="text-muted">Notas: </span>{order.data.notes}</p>
               )}
@@ -204,6 +225,12 @@ function OrderDetail({ id, onClose }: { id: number; onClose: () => void }) {
                 <div className="mt-2 flex justify-between text-body text-leaf">
                   <span>Cupón {order.data.coupon_code}</span>
                   <span>-{formatPrice(order.data.discount)}</span>
+                </div>
+              )}
+              {shippingLabel(order.data) && (
+                <div className="mt-2 flex justify-between text-body">
+                  <span>Domicilio</span>
+                  <span>{shippingLabel(order.data)}</span>
                 </div>
               )}
               <div className="mt-2 flex justify-between border-t border-line pt-2 text-body-lg font-semibold">

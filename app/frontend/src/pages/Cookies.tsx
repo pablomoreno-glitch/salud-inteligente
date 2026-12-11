@@ -80,7 +80,8 @@ export function Cookies() {
       <h2 className="mt-10 text-body-lg font-semibold text-ink">Datos de tus pedidos</h2>
       <p className="mt-2 text-body text-muted">
         Cuando haces un pedido guardamos tu nombre, celular, ciudad y dirección para poder entregarlo
-        y contactarte. Si creas una cuenta, guardamos también tu correo y tu contraseña cifrada, y
+        y contactarte. Si tocas "Usar mi ubicación", guardamos también ese punto para calcular el
+        domicilio y llevarte el pedido. Si creas una cuenta, guardamos también tu correo y tu contraseña cifrada, y
         en tu navegador un identificador de sesión. Tus datos se guardan en nuestros servidores y los
         usamos solo para gestionar tu cuenta, tu cupón y tus pedidos.
       </p>

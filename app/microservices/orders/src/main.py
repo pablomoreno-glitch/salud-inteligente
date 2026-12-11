@@ -8,6 +8,7 @@ from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Query
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src import shipping
 from src.clients import (
     StockConflict,
     get_products_by_refs,
@@ -20,7 +21,7 @@ from src.coupons import coupon_for, current_customer, give_back, redeem, require
 from src.database import get_db, init_db
 from src.errors import register_error_handlers
 from src.models import Cart, CartItem, Customer, Order, OrderItem, OrderStatusHistory
-from src.schemas import CartItemUpdate, CheckoutRequest, CouponCheck, StatusUpdate
+from src.schemas import CartItemUpdate, CheckoutRequest, CouponCheck, ShippingQuoteRequest, StatusUpdate
 from src.security import require_internal
 
 # Shown in Spanish as: recibido, confirmado, en preparación, en camino, entregado.
@@ -65,6 +66,11 @@ def format_price(value: int) -> str:
     return "$" + format(value, ",").replace(",", ".")
 
 
+def product_total(order: Order) -> int:
+    """What the customer pays for the products, without the delivery."""
+    return order.total - (order.shipping_cost or 0)
+
+
 def serialize_order_item(item: OrderItem) -> dict:
     return {
         "ref": item.ref,
@@ -89,18 +95,24 @@ def serialize_order(order: Order) -> dict:
         "customer_city": order.customer_city,
         "customer_address": order.customer_address,
         "customer_neighborhood": order.customer_neighborhood,
+        "latitude": order.latitude,
+        "longitude": order.longitude,
         "notes": order.notes,
         "items": [serialize_order_item(i) for i in order.items],
         "subtotal": order.subtotal if order.subtotal is not None else order.total,
         "discount": order.discount,
         "coupon_code": order.coupon_code,
+        "shipping_cost": order.shipping_cost,
+        "shipping_zone": order.shipping_zone,
+        "distance_km": order.distance_km,
+        "weight_g": order.weight_g,
         "total": order.total,
         "has_unpriced": order.has_unpriced,
         "created_at": order.created_at.isoformat() + "Z",
         "updated_at": order.updated_at.isoformat() + "Z",
         "history": [
             {"from_status": h.from_status, "to_status": h.to_status, "at": h.at.isoformat() + "Z"}
-            for h in sorted(order.history, key=lambda h: h.at)
+            for h in sorted(order.history, key=lambda h: h.id)
         ],
     }
 
@@ -109,8 +121,8 @@ def serialize_tracking(order: Order) -> dict:
     """What a customer sees when following an order: no name, phone, address or notes."""
     full = serialize_order(order)
     public = (
-        "code", "tracking_code", "status", "items", "subtotal", "discount", "total",
-        "has_unpriced", "created_at", "updated_at", "history",
+        "code", "tracking_code", "status", "items", "subtotal", "discount",
+        "shipping_cost", "shipping_zone", "total", "has_unpriced", "created_at", "updated_at", "history",
     )
     return {key: full[key] for key in public}
 
@@ -172,6 +184,13 @@ def build_order_lines(cart: Cart, products_by_ref: dict) -> list[dict]:
     return lines
 
 
+def cart_grams(cart: Cart, products_by_ref: dict) -> int:
+    """Weight of what will ship: the cart items that are still on sale."""
+    return shipping.total_grams(
+        [(products_by_ref[i.ref].get("weight_g"), i.quantity) for i in cart.items if i.ref in products_by_ref]
+    )
+
+
 async def active_products_by_ref(refs: list[str]) -> dict:
     if not refs:
         return {}
@@ -181,11 +200,15 @@ async def active_products_by_ref(refs: list[str]) -> dict:
 
 def build_order_summary(
     order_code: str, items: list[dict], total: int | None, has_unpriced: bool, name: str, city: str, address: str,
-    tracking_code: str,
+    tracking_code: str, shipping_cost: int | None,
 ) -> str:
     lines = [f"¡Hola! Quiero confirmar mi pedido {order_code}:"]
     for item in items:
         lines.append(f"{item['quantity']} x {item['name']} (Ref. {item['ref']})")
+    if shipping_cost is None:
+        lines.append("Domicilio: por confirmar")
+    else:
+        lines.append(f"Domicilio: {format_price(shipping_cost)}")
     if has_unpriced or total is None:
         lines.append("Total: precios a consultar")
     else:
@@ -207,9 +230,12 @@ def build_whatsapp_url(
     city: str,
     address: str,
     tracking_code: str,
+    shipping_cost: int | None,
 ) -> str:
     digits = normalize_digits(whatsapp_number)
-    summary = build_order_summary(order_code, items, total, has_unpriced, name, city, address, tracking_code)
+    summary = build_order_summary(
+        order_code, items, total, has_unpriced, name, city, address, tracking_code, shipping_cost
+    )
     return f"https://wa.me/{digits}?text={quote(summary)}"
 
 
@@ -331,6 +357,23 @@ async def check_coupon(
     return {"percent": percent, "discount": discount, "total": subtotal - discount}
 
 
+@app.get("/shipping/cities")
+async def shipping_cities():
+    """Where we deliver, written the way the quote and the checkout expect it."""
+    return {"items": [city.label for city in shipping.all_cities()]}
+
+
+@app.post("/shipping/quote")
+async def shipping_quote(payload: ShippingQuoteRequest, db: AsyncSession = Depends(get_db)):
+    """What delivering a cart would cost. The checkout charges this same amount."""
+    cart = await db.get(Cart, payload.cart_token)
+    if cart is None:
+        raise HTTPException(404, "Carrito no encontrado")
+    products_by_ref = await active_products_by_ref([item.ref for item in cart.items])
+    grams = cart_grams(cart, products_by_ref)
+    return shipping.quote(payload.customer_city, grams, payload.latitude, payload.longitude).as_dict()
+
+
 @app.post("/orders", status_code=201)
 async def checkout(
     payload: CheckoutRequest,
@@ -377,7 +420,8 @@ async def checkout(
 
     coupon, discount = await coupon_for(db, customer, order_items_data)
     coupon_code = coupon.code if coupon else None
-    total = subtotal - discount if subtotal is not None else None
+    delivery = shipping.quote(city, cart_grams(cart, products_by_ref), payload.latitude, payload.longitude)
+    total = subtotal - discount + (delivery.cost or 0) if subtotal is not None else None
 
     order = Order(
         status="pending",
@@ -390,6 +434,12 @@ async def checkout(
         subtotal=subtotal,
         discount=discount,
         coupon_code=coupon_code,
+        latitude=payload.latitude,
+        longitude=payload.longitude,
+        shipping_cost=delivery.cost,
+        shipping_zone=delivery.zone,
+        distance_km=delivery.distance_km,
+        weight_g=delivery.weight_g,
         notes=notes,
         total=total,
         has_unpriced=has_unpriced,
@@ -434,7 +484,7 @@ async def checkout(
     if whatsapp_number:
         whatsapp_url = build_whatsapp_url(
             whatsapp_number, code, order_items_data, total, has_unpriced, name, city, delivery_address,
-            order.tracking_code,
+            order.tracking_code, delivery.cost,
         )
 
     serialized = serialize_order(order)
@@ -542,7 +592,8 @@ async def metrics(days: int = Query(30, ge=7, le=365), db: AsyncSession = Depend
     revenue_orders = [
         o for o in orders_in_range if o.status in REVENUE_STATUSES and o.total is not None
     ]
-    revenue = sum(o.total for o in revenue_orders)
+    # The delivery fee pays for the delivery: it is not a sale.
+    revenue = sum(product_total(o) for o in revenue_orders)
     avg_order_value = round(revenue / len(revenue_orders)) if revenue_orders else 0
 
     non_cancelled = [o for o in orders_in_range if o.status != "cancelled"]
@@ -565,7 +616,7 @@ async def metrics(days: int = Query(30, ge=7, le=365), db: AsyncSession = Depend
         if key in daily_map:
             daily_map[key]["orders"] += 1
             if order.status in REVENUE_STATUSES and order.total is not None:
-                daily_map[key]["revenue"] += order.total
+                daily_map[key]["revenue"] += product_total(order)
     daily = [daily_map[key] for key in sorted(daily_map.keys())]
 
     product_stats: dict[str, dict] = {}

@@ -24,6 +24,12 @@ ADDED_COLUMNS = {
         "discount": "INTEGER NOT NULL DEFAULT 0",
         "coupon_code": "VARCHAR",
         "tracking_key": "VARCHAR",
+        "latitude": "DOUBLE PRECISION",
+        "longitude": "DOUBLE PRECISION",
+        "shipping_cost": "INTEGER",
+        "shipping_zone": "VARCHAR",
+        "distance_km": "DOUBLE PRECISION",
+        "weight_g": "INTEGER",
     }
 }
 

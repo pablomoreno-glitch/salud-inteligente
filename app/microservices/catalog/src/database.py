@@ -15,7 +15,7 @@ AsyncSessionLocal = async_sessionmaker(engine, class_=AsyncSession, expire_on_co
 
 # Nullable columns added after the first release. create_all only creates missing tables, so an
 # existing database gets these with ALTER TABLE on startup.
-ADDED_COLUMNS = {"products": {"supplier": "VARCHAR(80)"}}
+ADDED_COLUMNS = {"products": {"supplier": "VARCHAR(80)", "weight_g": "INTEGER"}}
 
 
 def _add_missing_columns(sync_conn) -> None:

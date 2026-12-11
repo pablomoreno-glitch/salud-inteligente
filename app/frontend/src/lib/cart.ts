@@ -147,6 +147,8 @@ export function useCheckout() {
       customer_city: string;
       customer_address: string;
       customer_neighborhood?: string;
+      latitude?: number;
+      longitude?: number;
       notes?: string;
     }) => {
       const token = await ensureToken();

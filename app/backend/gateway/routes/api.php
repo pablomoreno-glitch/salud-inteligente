@@ -18,6 +18,7 @@ use App\Http\Controllers\Api\CustomerController;
 use App\Http\Controllers\Api\HealthController;
 use App\Http\Controllers\Api\InventoryController;
 use App\Http\Controllers\Api\OrderController;
+use App\Http\Controllers\Api\ShippingController;
 use App\Http\Middleware\EnsureAdmin;
 use Illuminate\Support\Facades\Route;
 
@@ -64,6 +65,12 @@ Route::middleware('throttle:cart')->group(function () {
     Route::delete('/v1/cart/{token}/items', [CartController::class, 'clear'])
         ->whereUuid('token');
 });
+
+Route::get('/v1/shipping/cities', [ShippingController::class, 'cities'])
+    ->middleware('throttle:public-read');
+
+Route::post('/v1/shipping/quote', [ShippingController::class, 'quote'])
+    ->middleware('throttle:shipping');
 
 Route::post('/v1/orders', [OrderController::class, 'store'])
     ->middleware('throttle:checkout');

@@ -2,7 +2,7 @@ import json
 
 import httpx
 
-from .helpers import NOTIFICATIONS_URL, checkout_order, create_cart_with_item
+from .helpers import BOGOTA_SHIPPING, NOTIFICATIONS_URL, checkout_order, create_cart_with_item
 
 
 async def test_checkout_announces_the_new_order(client, respx_mock):
@@ -19,7 +19,7 @@ async def test_checkout_announces_the_new_order(client, respx_mock):
     assert event["order_code"] == resp.json()["order"]["code"]
     assert event["customer_city"] == "Bogotá"
     assert event["items"] == [{"name": event["items"][0]["name"], "quantity": 2}]
-    assert event["total"] == 90000
+    assert event["total"] == 90000 + BOGOTA_SHIPPING
     assert route.calls.last.request.headers["X-Internal-Token"]
 
 

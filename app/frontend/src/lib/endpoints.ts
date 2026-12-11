@@ -166,9 +166,25 @@ export const endpoints: ApiEndpoint[] = [
     group: "Carrito y pedidos",
   },
   {
+    method: "GET",
+    path: "/v1/shipping/cities",
+    description: "Municipios de Colombia a los que hacemos domicilio.",
+    example: `{ "items": ["Pasto, Nariño", "Ipiales, Nariño"] }`,
+    group: "Carrito y pedidos",
+    tryable: true,
+  },
+  {
+    method: "POST",
+    path: "/v1/shipping/quote",
+    description:
+      "Costo del domicilio de un carrito (cart_token) hasta customer_city, según la distancia y el peso. latitude y longitude son opcionales y afinan la tarifa en Pasto. cost es null si la ciudad no se reconoce.",
+    example: `{ "city": "Pasto, Nariño", "zone": "pasto", "distance_km": 4, "weight_g": 720, "cost": 6500, "exact_location": false }`,
+    group: "Carrito y pedidos",
+  },
+  {
     method: "POST",
     path: "/v1/orders",
-    description: "Crea un pedido a partir de un carrito.",
+    description: "Crea un pedido a partir de un carrito. El total incluye el domicilio.",
     example: `{ "order": { "code": "SI-000123", "status": "pending" }, "whatsapp_url": "https://wa.me/..." }`,
     group: "Carrito y pedidos",
   },

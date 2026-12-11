@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from sqlalchemy import (
     Boolean,
     DateTime,
+    Float,
     ForeignKey,
     Integer,
     String,
@@ -73,7 +74,15 @@ class Order(Base):
     customer_neighborhood: Mapped[str | None] = mapped_column(String, nullable=True)
     notes: Mapped[str | None] = mapped_column(String, nullable=True)
     customer_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # None for guests
-    # subtotal - discount = total. Orders older than coupons have no subtotal.
+    # Where to deliver, when the customer shared it.
+    latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # No cost with zone "por_confirmar" when the city is unknown; neither on orders older than delivery rates.
+    shipping_cost: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    shipping_zone: Mapped[str | None] = mapped_column(String, nullable=True)
+    distance_km: Mapped[float | None] = mapped_column(Float, nullable=True)
+    weight_g: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # subtotal - discount + shipping_cost = total. Orders older than coupons have no subtotal.
     subtotal: Mapped[int | None] = mapped_column(Integer, nullable=True)
     discount: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     coupon_code: Mapped[str | None] = mapped_column(String, nullable=True)

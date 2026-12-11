@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api, ApiError } from "../lib/api";
 import { formatPrice } from "../lib/format";
+import { shippingLabel } from "../lib/shipping";
 import { isFinal, parseTrackingCode, STATUS_LABELS } from "../lib/orderStatus";
 import { OrderTimeline } from "../components/OrderTimeline";
 import { ReviewLinks } from "../components/ReviewLinks";
@@ -163,6 +164,12 @@ export function Track() {
               <div className="flex justify-between gap-4 py-1 text-body text-leaf">
                 <span>Descuento</span>
                 <span>-{formatPrice(order.discount)}</span>
+              </div>
+            )}
+            {shippingLabel(order) && (
+              <div className="flex justify-between gap-4 py-1 text-body text-ink">
+                <span>Domicilio</span>
+                <span>{shippingLabel(order)}</span>
               </div>
             )}
             <div className="mt-2 flex justify-between border-t border-line pt-3 text-body-lg font-semibold text-ink">

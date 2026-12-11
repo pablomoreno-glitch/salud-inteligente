@@ -1,4 +1,5 @@
 from tests.helpers import (
+    BOGOTA_SHIPPING,
     checkout_order,
     create_cart_with_item,
     make_product,
@@ -17,7 +18,7 @@ async def test_successful_checkout_returns_whatsapp_url(client, respx_mock):
     body = resp.json()
     assert body["order"]["status"] == "pending"
     assert body["order"]["code"].startswith("SI-")
-    assert body["order"]["total"] == 90000
+    assert body["order"]["total"] == 90000 + BOGOTA_SHIPPING
     assert body["order"]["has_unpriced"] is False
     assert body["whatsapp_url"].startswith("https://wa.me/573001234567?text=")
     assert "VW-158" in body["whatsapp_url"] or "Ref." in body["whatsapp_url"]

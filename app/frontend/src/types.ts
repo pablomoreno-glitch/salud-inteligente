@@ -159,6 +159,14 @@ export interface Order {
   subtotal: number | null;
   discount: number;
   coupon_code: string | null;
+  /** Null with zone "por_confirmar" when the city is unknown; both null on orders older than delivery rates. */
+  shipping_cost: number | null;
+  shipping_zone: ShippingZone | null;
+  distance_km: number | null;
+  weight_g: number | null;
+  /** Where to deliver, when the customer shared it. */
+  latitude: number | null;
+  longitude: number | null;
   total: number;
   has_unpriced: boolean;
   created_at: string;
@@ -169,8 +177,20 @@ export interface Order {
 /** The public view of an order: no personal data. */
 export type TrackedOrder = Pick<
   Order,
-  "code" | "tracking_code" | "status" | "items" | "subtotal" | "discount" | "total" | "has_unpriced" | "created_at" | "updated_at" | "history"
+  "code" | "tracking_code" | "status" | "items" | "subtotal" | "discount" | "shipping_cost" | "shipping_zone" | "total" | "has_unpriced" | "created_at" | "updated_at" | "history"
 >;
+
+export type ShippingZone = "pasto" | "nacional" | "por_confirmar";
+
+export interface ShippingQuote {
+  city: string | null;
+  zone: ShippingZone;
+  distance_km: number | null;
+  weight_g: number;
+  /** Null when the city is not recognized: the business confirms it. */
+  cost: number | null;
+  exact_location: boolean;
+}
 
 export interface CouponPreview {
   percent: number;

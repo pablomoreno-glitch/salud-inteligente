@@ -6,6 +6,7 @@ from sqlalchemy import create_engine, inspect, text
 
 from src import database
 from tests.helpers import (
+    BOGOTA_SHIPPING,
     INTERNAL_HEADERS,
     NOTIFICATIONS_URL,
     checkout_order,
@@ -105,7 +106,7 @@ async def test_coupon_applies_by_itself_to_the_first_purchase_only(client, respx
     assert preview.json() == {"percent": 5, "discount": 4500, "total": 87300}
 
     order = (await checkout_order(client, respx_mock, token)).json()["order"]
-    assert (order["subtotal"], order["discount"], order["total"]) == (91800, 4500, 87300)
+    assert (order["subtotal"], order["discount"], order["total"]) == (91800, 4500, 87300 + BOGOTA_SHIPPING)
     assert order["coupon_code"] == code
 
     token = await create_cart_with_item(client, respx_mock)
