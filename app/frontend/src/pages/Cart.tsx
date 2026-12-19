@@ -1,8 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Trash2 } from "lucide-react";
-import { useCart, useCheckout, useRemoveCartItem, useSetCartItem } from "../lib/cart";
+import { MapPin, Trash2 } from "lucide-react";
+import { useCart, useCheckout, useCouponPreview, useRemoveCartItem, useSetCartItem } from "../lib/cart";
+import { useCustomer } from "../lib/customer";
 import { formatPrice } from "../lib/format";
+import { useSettled, useShippingCities, useShippingQuote, type Coordinates } from "../lib/shipping";
+import { CashOnDelivery } from "../components/CashOnDelivery";
 import { QuantityStepper } from "../components/QuantityStepper";
 import { EmptyState } from "../components/EmptyState";
 import { ErrorState } from "../components/ErrorState";
@@ -13,6 +16,8 @@ interface FormState {
   customer_name: string;
   customer_phone: string;
   customer_city: string;
+  customer_address: string;
+  customer_neighborhood: string;
   notes: string;
 }
 
@@ -20,6 +25,8 @@ const EMPTY_FORM: FormState = {
   customer_name: "",
   customer_phone: "",
   customer_city: "",
+  customer_address: "",
+  customer_neighborhood: "",
   notes: "",
 };
 
@@ -28,17 +35,57 @@ export function Cart() {
   const setCartItem = useSetCartItem();
   const removeCartItem = useRemoveCartItem();
   const checkout = useCheckout();
+  const customer = useCustomer();
+  const coupon = useCouponPreview(cart.data, !!customer.data);
   const navigate = useNavigate();
 
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [errors, setErrors] = useState<Partial<Record<keyof FormState, string>>>({});
+  const [location, setLocation] = useState<Coordinates | null>(null);
+  const [locationStatus, setLocationStatus] = useState<"idle" | "reading" | "failed">("idle");
   const [stockErrorRefs, setStockErrorRefs] = useState<string[] | null>(null);
+
+  const cities = useShippingCities();
+  const typedCity = form.customer_city.trim();
+  const city = useSettled(typedCity);
+  const quote = useShippingQuote(cart.data, city, location);
+  // Until the rate for what is on screen arrives, the total on screen is not the final one.
+  const quoting = city !== typedCity || quote.isFetching;
+
+  function readLocation() {
+    if (!navigator.geolocation) {
+      setLocationStatus("failed");
+      return;
+    }
+    setLocationStatus("reading");
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        setLocation({ latitude: coords.latitude, longitude: coords.longitude });
+        setLocationStatus("idle");
+      },
+      () => setLocationStatus("failed"),
+      { enableHighAccuracy: true, timeout: 10_000 },
+    );
+  }
+
+  // A signed-in customer does not type the name and phone again.
+  const account = customer.data;
+  useEffect(() => {
+    if (!account) return;
+    setForm((f) => ({
+      ...f,
+      customer_name: f.customer_name || account.name,
+      customer_phone: f.customer_phone || account.phone,
+    }));
+  }, [account]);
 
   function validate(): boolean {
     const nextErrors: Partial<Record<keyof FormState, string>> = {};
     if (!form.customer_name.trim()) nextErrors.customer_name = "Ingresa tu nombre.";
     if (!form.customer_phone.trim()) nextErrors.customer_phone = "Ingresa tu celular.";
     if (!form.customer_city.trim()) nextErrors.customer_city = "Ingresa tu ciudad.";
+    if (form.customer_address.trim().length < 5)
+      nextErrors.customer_address = "Ingresa la dirección completa de entrega.";
     setErrors(nextErrors);
     return Object.keys(nextErrors).length === 0;
   }
@@ -53,6 +100,9 @@ export function Cart() {
         customer_name: form.customer_name.trim(),
         customer_phone: form.customer_phone.trim(),
         customer_city: form.customer_city.trim(),
+        customer_address: form.customer_address.trim(),
+        customer_neighborhood: form.customer_neighborhood.trim() || undefined,
+        ...location,
         notes: form.notes.trim() || undefined,
       },
       {
@@ -109,6 +159,17 @@ export function Cart() {
         </EmptyState>
       </div>
     );
+  }
+
+  const preview = account ? coupon.data : undefined;
+  const productsTotal = preview ? preview.total : data.subtotal;
+  const delivery = quoting ? undefined : quote.data;
+  const inPasto = delivery?.zone === "pasto";
+
+  let deliveryLabel = "Escribe tu ciudad";
+  if (typedCity.length >= 2) {
+    if (quoting) deliveryLabel = "Calculando...";
+    else deliveryLabel = delivery?.cost != null ? formatPrice(delivery.cost) : "Por confirmar";
   }
 
   return (
@@ -218,12 +279,92 @@ export function Cart() {
           <input
             id="customer_city"
             type="text"
+            list="shipping-cities"
+            autoComplete="off"
+            placeholder="Pasto, Nariño"
+            maxLength={60}
             value={form.customer_city}
-            onChange={(event) => setForm((f) => ({ ...f, customer_city: event.target.value }))}
+            onChange={(event) => {
+              setForm((f) => ({ ...f, customer_city: event.target.value }));
+              // The location was for the previous city.
+              setLocation(null);
+              setLocationStatus("idle");
+            }}
             className="mt-1 w-full rounded-control border border-line px-3 py-2 text-body outline-none focus-visible:border-leaf"
           />
+          <datalist id="shipping-cities">
+            {cities.data?.map((name) => <option key={name} value={name} />)}
+          </datalist>
+          {delivery?.zone === "por_confirmar" && (
+            <p className="mt-1 text-meta text-warn">
+              No reconocemos esta ciudad. Elígela de la lista para calcular el domicilio, o te lo
+              confirmamos por WhatsApp.
+            </p>
+          )}
+          {(inPasto || location) && (
+            <div className="mt-2">
+              <button
+                type="button"
+                onClick={readLocation}
+                disabled={locationStatus === "reading"}
+                className="inline-flex items-center gap-2 rounded-pill border border-forest px-4 py-2 text-body font-medium text-forest hover:bg-forest hover:text-white disabled:opacity-60"
+              >
+                <MapPin size={16} strokeWidth={1.75} />
+                {locationStatus === "reading"
+                  ? "Leyendo ubicación..."
+                  : location
+                    ? "Actualizar ubicación"
+                    : "Usar mi ubicación"}
+              </button>
+              <p className="mt-1 text-meta text-muted">
+                {locationStatus === "failed"
+                  ? "No pudimos leer tu ubicación. Calculamos el domicilio con una distancia promedio."
+                  : delivery?.exact_location
+                    ? "Domicilio calculado con tu ubicación."
+                    : location && delivery
+                      ? "Tu ubicación no está en Pasto. Calculamos el domicilio con una distancia promedio."
+                      : "Si estás donde recibirás el pedido, calculamos el domicilio exacto."}
+              </p>
+            </div>
+          )}
           {errors.customer_city && (
             <p className="mt-1 text-meta text-danger">{errors.customer_city}</p>
+          )}
+        </div>
+
+        <div>
+          <label htmlFor="customer_address" className="block text-body font-medium text-ink">
+            Dirección de entrega
+          </label>
+          <input
+            id="customer_address"
+            type="text"
+            autoComplete="street-address"
+            placeholder="Calle 18 # 25-40, apto 301"
+            maxLength={160}
+            value={form.customer_address}
+            onChange={(event) => setForm((f) => ({ ...f, customer_address: event.target.value }))}
+            className="mt-1 w-full rounded-control border border-line px-3 py-2 text-body outline-none focus-visible:border-leaf"
+          />
+          {errors.customer_address && (
+            <p className="mt-1 text-meta text-danger">{errors.customer_address}</p>
+          )}
+        </div>
+
+        <div>
+          <label htmlFor="customer_neighborhood" className="block text-body font-medium text-ink">
+            Barrio (opcional)
+          </label>
+          <input
+            id="customer_neighborhood"
+            type="text"
+            maxLength={80}
+            value={form.customer_neighborhood}
+            onChange={(event) => setForm((f) => ({ ...f, customer_neighborhood: event.target.value }))}
+            className="mt-1 w-full rounded-control border border-line px-3 py-2 text-body outline-none focus-visible:border-leaf"
+          />
+          {errors.customer_neighborhood && (
+            <p className="mt-1 text-meta text-danger">{errors.customer_neighborhood}</p>
           )}
         </div>
 
@@ -239,6 +380,53 @@ export function Cart() {
             className="mt-1 w-full rounded-control border border-line px-3 py-2 text-body outline-none focus-visible:border-leaf"
           />
         </div>
+
+        {preview && preview.discount > 0 && (
+          <p role="status" className="rounded-card border border-leaf px-4 py-3 text-body text-forest">
+            Tu cupón de {preview.percent}% se aplica solo: ahorras {formatPrice(preview.discount)}.
+          </p>
+        )}
+        {customer.data === null && (
+          <p className="text-body text-muted">
+            <Link to="/cuenta" state={{ from: "/carrito" }} className="text-leaf underline">
+              Crea tu cuenta
+            </Link>{" "}
+            y recibe un cupón para tu primera compra.
+          </p>
+        )}
+
+        <CashOnDelivery />
+
+        <dl className="space-y-2 border-t border-line pt-4 text-body text-ink" aria-live="polite">
+          <div className="flex items-center justify-between gap-4">
+            <dt>Productos</dt>
+            <dd>{formatPrice(data.subtotal)}</dd>
+          </div>
+          {preview && preview.discount > 0 && (
+            <div className="flex items-center justify-between gap-4 text-leaf">
+              <dt>Cupón ({preview.percent}%)</dt>
+              <dd>-{formatPrice(preview.discount)}</dd>
+            </div>
+          )}
+          <div className="flex items-center justify-between gap-4">
+            <dt>
+              Domicilio
+              {delivery?.cost != null && delivery.distance_km !== null && (
+                <span className="block text-meta text-muted">
+                  {inPasto && !delivery.exact_location
+                    ? "Distancia promedio en Pasto"
+                    : `${Math.max(1, Math.round(delivery.distance_km))} km aprox.`}
+                  {` · ${(delivery.weight_g / 1000).toLocaleString("es-CO", { maximumFractionDigits: 1 })} kg`}
+                </span>
+              )}
+            </dt>
+            <dd className={delivery?.cost != null ? "" : "text-muted"}>{deliveryLabel}</dd>
+          </div>
+          <div className="flex items-center justify-between gap-4 border-t border-line pt-3">
+            <dt className="text-body-lg font-semibold">Pagas al recibir</dt>
+            <dd className="text-h4 font-semibold">{formatPrice(productsTotal + (delivery?.cost ?? 0))}</dd>
+          </div>
+        </dl>
 
         {checkout.isError && !stockErrorRefs && (
           <p className="text-body text-danger">
@@ -256,7 +444,7 @@ export function Cart() {
 
         <button
           type="submit"
-          disabled={checkout.isPending}
+          disabled={checkout.isPending || (typedCity.length >= 2 && quoting)}
           className="w-full rounded-pill bg-forest px-6 py-3 text-body-lg font-medium text-white hover:bg-forest/90 disabled:opacity-60"
         >
           {checkout.isPending ? "Confirmando..." : "Confirmar pedido"}

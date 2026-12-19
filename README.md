@@ -71,8 +71,16 @@ Todas las respuestas son JSON; los errores tienen la forma `{"error": "mensaje e
 | PUT | `/v1/cart/{token}/items/{ref}` | Agregar o cambiar la cantidad de un producto | 60 |
 | DELETE | `/v1/cart/{token}/items/{ref}` | Quitar un producto | 60 |
 | DELETE | `/v1/cart/{token}/items` | Vaciar el carrito | 60 |
+| GET | `/v1/shipping/cities` | Municipios de Colombia a los que se hace domicilio | 120 |
+| POST | `/v1/shipping/quote` | Costo del domicilio de un carrito según la distancia y el peso | 60 |
 | POST | `/v1/orders` | Confirmar el pedido (devuelve el código y el enlace de WhatsApp) | 10 |
-| GET | `/v1/orders/track/{code}?phone=` | Seguimiento de un pedido | 30 |
+| GET | `/v1/orders/track/{code}` | Seguimiento de un pedido con su código completo, o con el corto y `?phone=` | 30 |
+| POST | `/v1/customers/register` | Crear una cuenta y recibir su cupón por correo | 5 |
+| POST | `/v1/customers/login` | Iniciar sesión con correo o celular | 5 |
+| GET | `/v1/customers/me` | Tu cuenta y tu cupón (`X-Customer-Token`) | 120 |
+| GET | `/v1/customers/orders` | Tus pedidos (`X-Customer-Token`) | 120 |
+| POST | `/v1/customers/coupon` | Reenviar tu cupón al correo | 5 |
+| POST | `/v1/coupons/check` | Ver el descuento del cupón de tu cuenta | 60 |
 | POST | `/v1/advisor/chat` | Conversar con el asesor IA | 15 |
 
 ### Administración
@@ -87,16 +95,18 @@ Requieren `Authorization: Bearer <token>`, que se obtiene con `POST /admin/login
 | GET | `/admin/dashboard?days=30` | KPIs: pedidos, ingresos, ticket promedio, unidades, cancelaciones, pedidos con asesor, inventario, mensajes |
 | GET | `/admin/orders` | Pedidos con filtros por estado y búsqueda |
 | GET | `/admin/orders/{id}` | Detalle e historial de un pedido |
-| PATCH | `/admin/orders/{id}/status` | Cambiar el estado (pendiente, confirmado, enviado, entregado, cancelado) |
+| PATCH | `/admin/orders/{id}/status` | Cambiar el estado (recibido, confirmado, en preparación, en camino, entregado, cancelado) |
 | GET | `/admin/inventory` | Existencias |
 | PATCH | `/admin/inventory/{ref}` | Cambiar cantidad o umbral de alerta |
 | GET | `/admin/products` | Productos, incluidos los inactivos |
-| PATCH | `/admin/products/{ref}` | Precio, descripción o activación |
+| PATCH | `/admin/products/{ref}` | Precio, descripción, peso (`weight_g`) o activación |
 | GET | `/admin/messages` | Mensajes de contacto |
 | PATCH | `/admin/messages/{id}` | Marcar como leído o archivado |
 | PATCH | `/admin/business` | Editar perfil y canales de contacto |
 | GET | `/admin/notifications` | SMS enviados por cada pedido |
 | GET | `/admin/notifications/status` | Si Twilio está configurado y a qué número llegan los SMS |
+| POST | `/admin/notifications/{code}/resend` | Reenviar el SMS de un pedido |
+| GET | `/admin/customers` | Personas registradas y sus cupones |
 
 ### Ejemplos
 
@@ -111,10 +121,33 @@ curl "https://api.saludinteligente.lat/api/v1/catalog/products/combo-1-nad-resve
 TOKEN=$(curl -s -X POST https://api.saludinteligente.lat/api/v1/cart | jq -r .token)
 curl -X PUT "https://api.saludinteligente.lat/api/v1/cart/$TOKEN/items/NV-010" -H 'Content-Type: application/json' -d '{"quantity": 1}'
 curl -X POST https://api.saludinteligente.lat/api/v1/orders -H 'Content-Type: application/json' \
-  -d "{\"cart_token\": \"$TOKEN\", \"customer_name\": \"Ana\", \"customer_phone\": \"3001234567\", \"customer_city\": \"Pasto\"}"
+  -d "{\"cart_token\": \"$TOKEN\", \"customer_name\": \"Ana\", \"customer_phone\": \"3001234567\", \"customer_city\": \"Pasto\", \"customer_address\": \"Calle 18 # 25-40\"}"
 ```
 
 La página [saludinteligente.lat/api](https://saludinteligente.lat/api) documenta los mismos endpoints y permite probar los GET en vivo.
+
+## Domicilios
+
+El costo del domicilio se calcula solo y se suma al total del pedido.
+
+```bash
+curl -X POST https://api.saludinteligente.lat/api/v1/shipping/quote -H 'Content-Type: application/json' \
+  -d "{\"cart_token\": \"$TOKEN\", \"customer_city\": \"Pasto\"}"
+# {"city": "Pasto, Nariño", "zone": "pasto", "distance_km": 4.0, "weight_g": 720, "cost": 6500, "exact_location": false}
+```
+
+| Destino | Tarifa |
+| --- | --- |
+| Pasto | $5.000 con 1 km y 2 kg incluidos, más $500 por km y $500 por kg adicional, máximo $10.000 |
+| Resto del país, primer kilo | Hasta 100 km $10.000, 300 km $14.000, 700 km $17.000, 1.200 km $20.000, más lejos $30.000 |
+| Resto del país, kilo adicional | $3.000 |
+
+- `latitude` y `longitude` son opcionales y afinan la distancia en Pasto; sin ellas se asume una distancia de 4 km.
+- La distancia es la línea recta desde el centro de Pasto por 1,3, no una ruta medida.
+- El peso sale de la presentación del producto (por ejemplo "600 ml"), o de `weight_g` si un administrador lo fija.
+- Una ciudad que no se reconoce no bloquea el pedido: el domicilio queda por confirmar (`cost: null`).
+- El cupón no descuenta el domicilio, y los ingresos del panel no lo cuentan.
+- Las tarifas se cambian con las variables `SHIPPING_*` (ver `deploy/env.example`).
 
 ## WhatsApp y SMS
 
@@ -122,6 +155,7 @@ La página [saludinteligente.lat/api](https://saludinteligente.lat/api) document
 - Cada pedido nuevo envía un SMS con Twilio (`TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER`) a cada número de `ORDER_SMS_TO`, separados por comas: hoy el +57 304 3486001 y el +57 324 5710972.
   El +57 324 5710972 solo recibe SMS; no es el número de WhatsApp.
   Si Twilio falla o no está configurado, el pedido se crea igual y el panel muestra el SMS como "no enviado".
+- El cupón de registro se envía por SMTP (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `EMAIL_FROM`); sin esos valores el registro se guarda, pero el correo no sale.
 
 ## Desarrollo local
 

@@ -13,6 +13,31 @@ export class ApiError extends Error {
   }
 }
 
+const CUSTOMER_TOKEN_KEY = "si_customer_token";
+
+export function getCustomerToken(): string | null {
+  try {
+    return localStorage.getItem(CUSTOMER_TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setCustomerToken(token: string | null) {
+  try {
+    if (token) {
+      localStorage.setItem(CUSTOMER_TOKEN_KEY, token);
+    } else {
+      localStorage.removeItem(CUSTOMER_TOKEN_KEY);
+    }
+  } catch {
+    // ignore storage failures
+  }
+}
+
+// The only endpoints that care who the customer is.
+const CUSTOMER_PATHS = ["/v1/customers", "/v1/coupons", "/v1/orders"];
+
 export function getAdminToken(): string | null {
   try {
     return localStorage.getItem(ADMIN_TOKEN_KEY);
@@ -56,6 +81,11 @@ export async function apiFetch<T>(
     if (token) {
       headers.Authorization = `Bearer ${token}`;
     }
+  }
+
+  const customerToken = getCustomerToken();
+  if (customerToken && CUSTOMER_PATHS.some((prefix) => path.startsWith(prefix))) {
+    headers["X-Customer-Token"] = customerToken;
   }
 
   const response = await fetch(`${API_BASE}${path}`, {

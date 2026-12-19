@@ -66,7 +66,7 @@ function RecommendationCard({
             disabled={soldOut || setCartItem.isPending}
             onClick={() =>
               setCartItem.mutate(
-                { ref: recommendation.ref, quantity: 1, source: "advisor" },
+                { ref: recommendation.ref, quantity: 1, source: "advisor", slug: recommendation.slug },
                 { onSuccess: () => setAdded(true) },
               )
             }

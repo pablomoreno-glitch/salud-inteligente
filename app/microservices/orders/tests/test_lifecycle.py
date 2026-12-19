@@ -30,7 +30,7 @@ async def test_valid_transition_sequence_records_history(client, respx_mock):
     order = await _create_order(client, respx_mock)
     order_id = order["id"]
 
-    for target in ["confirmed", "shipped", "delivered"]:
+    for target in ["confirmed", "preparing", "shipped", "delivered"]:
         resp = await client.patch(
             f"/orders/{order_id}/status", json={"status": target}, headers=INTERNAL_HEADERS
         )
@@ -39,7 +39,7 @@ async def test_valid_transition_sequence_records_history(client, respx_mock):
 
     final = await client.get(f"/orders/{order_id}", headers=INTERNAL_HEADERS)
     history = final.json()["history"]
-    assert [h["to_status"] for h in history] == ["pending", "confirmed", "shipped", "delivered"]
+    assert [h["to_status"] for h in history] == ["pending", "confirmed", "preparing", "shipped", "delivered"]
 
 
 async def test_invalid_transition_from_delivered_is_rejected(client, respx_mock):
@@ -77,3 +77,22 @@ async def test_cancel_twice_is_rejected(client, respx_mock):
         f"/orders/{order['id']}/status", json={"status": "confirmed"}, headers=INTERNAL_HEADERS
     )
     assert resp.status_code == 422
+
+
+async def test_open_order_can_move_back_to_fix_a_mistake(client, respx_mock):
+    order = await _create_order(client, respx_mock)
+    for target in ["shipped", "preparing"]:
+        resp = await client.patch(
+            f"/orders/{order['id']}/status", json={"status": target}, headers=INTERNAL_HEADERS
+        )
+        assert resp.status_code == 200
+        assert resp.json()["status"] == target
+
+
+async def test_unknown_and_repeated_status_are_rejected(client, respx_mock):
+    order = await _create_order(client, respx_mock)
+    for target in ["perdido", "pending"]:
+        resp = await client.patch(
+            f"/orders/{order['id']}/status", json={"status": target}, headers=INTERNAL_HEADERS
+        )
+        assert resp.status_code == 422

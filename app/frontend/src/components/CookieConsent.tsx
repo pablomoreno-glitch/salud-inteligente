@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Cookie, X } from "lucide-react";
 import { readConsent, saveConsent } from "../lib/consent";
+import { whenIntroDone } from "../lib/introSignal";
 
 /** First-visit consent card, same idea as lavillasb.com, in the Salud Inteligente look. */
 export function CookieConsent() {
@@ -11,8 +12,10 @@ export function CookieConsent() {
 
   useEffect(() => {
     const stored = readConsent();
+    // On a first visit the card waits for the home intro, so the two never overlap.
+    let cancelWait = () => {};
     if (stored) setFunctional(stored.functional);
-    else setOpen(true);
+    else cancelWait = whenIntroDone(() => setOpen(true));
 
     const reopen = () => {
       const current = readConsent();
@@ -21,7 +24,10 @@ export function CookieConsent() {
       setOpen(true);
     };
     window.addEventListener("si-open-cookies", reopen);
-    return () => window.removeEventListener("si-open-cookies", reopen);
+    return () => {
+      cancelWait();
+      window.removeEventListener("si-open-cookies", reopen);
+    };
   }, []);
 
   function decide(choice: { functional: boolean }) {
@@ -122,7 +128,7 @@ export function CookieConsent() {
         <div className="flex flex-col items-center gap-1 border-t border-line bg-white px-4 pb-3 pt-3">
           <span className="text-[11px] font-medium text-muted">Diseñado y mantenido por</span>
           <a href="https://github.com/Macreat" target="_blank" rel="noopener noreferrer" aria-label="Macreat en GitHub">
-            <img src="/media/site/macreat.webp" alt="Macreat" width={120} height={50} className="cookie-signature h-[50px] w-auto" />
+            <img src="/media/site/macreat-signature.webp" alt="Macreat" width={129} height={50} className="cookie-signature h-[50px] w-auto" />
           </a>
         </div>
       </div>

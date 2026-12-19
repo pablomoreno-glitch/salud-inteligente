@@ -18,7 +18,7 @@ class Notification(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     channel: Mapped[str] = mapped_column(String(10), default="sms")
     event: Mapped[str] = mapped_column(String(40))
-    recipient: Mapped[str] = mapped_column(String(30))
+    recipient: Mapped[str] = mapped_column(String(254))
     body: Mapped[str] = mapped_column(Text)
     order_code: Mapped[str | None] = mapped_column(String(20), nullable=True, index=True)
     # sent | failed | skipped (Twilio not configured)

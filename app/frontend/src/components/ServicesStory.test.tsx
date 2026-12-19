@@ -25,7 +25,7 @@ function renderStory(whatsapp: string | null = "573043486001") {
   const open = vi.fn();
   render(
     <AdvisorContext.Provider value={{ open } as unknown as AdvisorContextValue}>
-      <MemoryRouter>
+      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         <ServicesStory services={SERVICES} whatsapp={whatsapp} />
       </MemoryRouter>
     </AdvisorContext.Provider>,

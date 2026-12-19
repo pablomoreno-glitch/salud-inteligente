@@ -4,6 +4,7 @@ from fastapi import Depends, FastAPI, HTTPException, Query
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .analytics import router as analytics_router
 from .database import get_db, init_db
 from .errors import install_error_handlers
 from .models import ContactMessage, Media, Profile, Service
@@ -32,6 +33,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Salud Inteligente - Business", lifespan=lifespan)
 install_error_handlers(app)
+app.include_router(analytics_router)
 
 
 @app.get("/health")

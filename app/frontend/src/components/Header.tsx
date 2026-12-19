@@ -8,6 +8,8 @@ const NAV_LINKS = [
   { to: "/catalogo", label: "Catálogo" },
   { to: "/#necesidades", label: "Necesidades" },
   { to: "/nosotros", label: "Nosotros" },
+  { to: "/seguimiento", label: "Mi pedido" },
+  { to: "/cuenta", label: "Mi cuenta" },
 ];
 
 export function Header() {
@@ -37,7 +39,7 @@ export function Header() {
           </span>
         </Link>
 
-        <nav className="hidden items-center gap-6 md:flex">
+        <nav className="hidden items-center gap-6 lg:flex">
           {NAV_LINKS.map((link) => (
             <Link
               key={link.to}
@@ -64,11 +66,12 @@ export function Header() {
           <button
             type="button"
             onClick={advisor.open}
+            aria-label="Abrir el asesor IA"
             className="flex items-center gap-1.5 rounded-pill bg-forest px-2.5 py-2 text-body font-medium text-white hover:bg-forest/90 sm:gap-2 sm:px-4"
           >
             <Sparkles size={18} strokeWidth={1.75} />
             <span className="hidden sm:inline">Asesor IA</span>
-            <span className="sm:hidden">Asesor</span>
+            <span className="hidden min-[400px]:inline sm:hidden">Asesor</span>
           </button>
 
           <Link
@@ -88,7 +91,7 @@ export function Header() {
             type="button"
             aria-label={menuOpen ? "Cerrar menú" : "Abrir menú"}
             onClick={() => setMenuOpen((open) => !open)}
-            className="shrink-0 rounded-control p-2 text-ink hover:bg-sage md:hidden"
+            className="shrink-0 rounded-control p-2 text-ink hover:bg-sage lg:hidden"
           >
             {menuOpen ? (
               <X size={20} strokeWidth={1.75} />
@@ -125,7 +128,7 @@ export function Header() {
       )}
 
       {menuOpen && (
-        <nav className="border-t border-line bg-paper px-4 py-3 md:hidden">
+        <nav className="border-t border-line bg-paper px-4 py-3 lg:hidden">
           <form onSubmit={handleSearchSubmit} className="mb-4 flex gap-2">
             <label htmlFor="mobile-search" className="sr-only">
               Buscar productos

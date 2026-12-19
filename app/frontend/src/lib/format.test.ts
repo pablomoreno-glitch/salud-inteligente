@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatPrice, formatPercent, formatNumber } from "./format";
+import { formatDate, formatPrice, formatPercent, formatNumber } from "./format";
 
 describe("formatPrice", () => {
   it("formats a positive integer as Colombian pesos", () => {
@@ -26,6 +26,17 @@ describe("formatPercent", () => {
 
   it("formats zero", () => {
     expect(formatPercent(0)).toBe("0%");
+  });
+});
+
+describe("formatDate", () => {
+  it("keeps a calendar day on its own day in any time zone", () => {
+    expect(formatDate("2026-11-22")).toMatch(/^22 /);
+  });
+
+  it("still formats full timestamps", () => {
+    expect(formatDate("not a date")).toBe("not a date");
+    expect(formatDate(new Date(2026, 10, 3, 12).toISOString())).toMatch(/^03 /);
   });
 });
 

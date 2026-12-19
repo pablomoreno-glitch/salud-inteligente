@@ -120,6 +120,7 @@ export interface Cart {
 export type OrderStatus =
   | "pending"
   | "confirmed"
+  | "preparing"
   | "shipped"
   | "delivered"
   | "cancelled";
@@ -144,17 +145,71 @@ export interface OrderHistoryEntry {
 export interface Order {
   id: number;
   code: string;
+  /** The order code plus a random part: whoever has it can follow the order. */
+  tracking_code: string;
   status: OrderStatus;
   customer_name: string;
   customer_phone: string;
   customer_city: string;
+  /** Null on orders placed before the address was required. */
+  customer_address: string | null;
+  customer_neighborhood: string | null;
   notes: string | null;
   items: OrderItem[];
+  subtotal: number | null;
+  discount: number;
+  coupon_code: string | null;
+  /** Null with zone "por_confirmar" when the city is unknown; both null on orders older than delivery rates. */
+  shipping_cost: number | null;
+  shipping_zone: ShippingZone | null;
+  distance_km: number | null;
+  weight_g: number | null;
+  /** Where to deliver, when the customer shared it. */
+  latitude: number | null;
+  longitude: number | null;
   total: number;
   has_unpriced: boolean;
   created_at: string;
   updated_at: string;
   history: OrderHistoryEntry[];
+}
+
+/** The public view of an order: no personal data. */
+export type TrackedOrder = Pick<
+  Order,
+  "code" | "tracking_code" | "status" | "items" | "subtotal" | "discount" | "shipping_cost" | "shipping_zone" | "total" | "has_unpriced" | "created_at" | "updated_at" | "history"
+>;
+
+export type ShippingZone = "pasto" | "nacional" | "por_confirmar";
+
+export interface ShippingQuote {
+  city: string | null;
+  zone: ShippingZone;
+  distance_km: number | null;
+  weight_g: number;
+  /** Null when the city is not recognized: the business confirms it. */
+  cost: number | null;
+  exact_location: boolean;
+}
+
+export interface CouponPreview {
+  percent: number;
+  discount: number;
+  total: number;
+}
+
+export interface CustomerAccount {
+  name: string;
+  email: string;
+  phone: string;
+  coupon: {
+    code: string;
+    percent: number;
+    /** not_first: the customer already bought something; the coupon is for the first purchase. */
+    status: "active" | "used" | "expired" | "not_first";
+    expires_on: string;
+    email_sent: boolean;
+  };
 }
 
 export interface CheckoutResponse {
@@ -292,6 +347,9 @@ export interface OrderNotification {
 
 export interface NotificationStatus {
   sms_configured: boolean;
+  /** Names of the Twilio variables still missing on the server. */
+  sms_missing?: string[];
+  email_configured?: boolean;
   /** A single string from notifications services older than the multi-number SMS. */
   order_sms_to: string[] | string;
 }
@@ -300,4 +358,24 @@ export interface AdminUser {
   id: number;
   name: string;
   email: string;
+}
+
+export interface VisitAnalytics {
+  days: number;
+  visits: number;
+  pageviews: number;
+  avg_visit_seconds: number;
+  total_seconds: number;
+  bounce_rate: number;
+  daily: Array<{ date: string; visits: number; pageviews: number }>;
+  top_pages: Array<{ path: string; views: number; avg_seconds: number }>;
+  landing_pages: Array<{ path: string; visits: number }>;
+  devices: { mobile: number; desktop: number };
+  referrers: Array<{ host: string; visits: number }>;
+  events: Array<{ name: string; label: string | null; count: number }>;
+  contact_messages: number;
+  /** Orders placed in the period; null when the orders service did not answer. */
+  orders: number | null;
+  order_rate: number | null;
+  errors: string[];
 }

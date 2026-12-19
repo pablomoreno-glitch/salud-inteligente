@@ -33,6 +33,9 @@ def order_created_body(event) -> str:
         f"Nuevo pedido {event.order_code} de {event.customer_name} "
         f"({event.customer_city}) Tel {event.customer_phone}. Total {total}. "
     )
+    address = ", ".join(part for part in (event.customer_address, event.customer_neighborhood) if part)
+    if address:
+        head += f"Entrega: {address}. "
     body = head + lines
     if len(body) > MAX_BODY:
         body = body[: MAX_BODY - 3].rstrip(" ,") + "..."

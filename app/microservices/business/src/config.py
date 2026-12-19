@@ -8,6 +8,13 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+asyncpg://salud:salud@postgres:5432/salud_business"
     internal_token: str = "change-me"
 
+    # Visit analytics: calendar days are counted in this zone, and these hosts are the store
+    # itself, so internal navigation never shows up as a referrer.
+    timezone: str = "America/Bogota"
+    own_hosts: frozenset[str] = frozenset(
+        {"saludinteligente.lat", "www.saludinteligente.lat", "api.saludinteligente.lat"}
+    )
+
     business_whatsapp: str | None = None
     business_phone: str | None = None
     business_email: str | None = None

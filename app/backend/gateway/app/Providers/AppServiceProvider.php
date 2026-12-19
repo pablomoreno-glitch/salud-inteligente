@@ -22,7 +22,16 @@ class AppServiceProvider extends ServiceProvider
         'cart' => 60,
         'checkout' => 10,
         'tracking' => 30,
+        'register' => 5,
+        'customer-login' => 5,
+        // The cart asks for the discount again after every change.
+        'coupon' => 60,
+        // Same for the delivery rate, which also changes with the city.
+        'shipping' => 60,
+        'coupon-email' => 5,
         'advisor' => 15,
+        // A visible tab pings every 15 s plus page views and clicks.
+        'analytics' => 120,
         'admin-login' => 5,
         'admin-password' => 5,
     ];

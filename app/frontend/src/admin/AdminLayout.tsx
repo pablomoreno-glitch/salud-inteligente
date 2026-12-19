@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
 import {
+  BarChart3,
   KeyRound,
   LayoutDashboard,
   LogOut,
@@ -16,6 +17,7 @@ import { useAdminAuth } from "./auth";
 
 const LINKS = [
   { to: "/admin", label: "Resumen", icon: LayoutDashboard, end: true },
+  { to: "/admin/visitas", label: "Visitas", icon: BarChart3 },
   { to: "/admin/pedidos", label: "Pedidos", icon: ShoppingBag },
   { to: "/admin/inventario", label: "Inventario", icon: Warehouse },
   { to: "/admin/productos", label: "Productos", icon: Package },

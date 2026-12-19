@@ -24,6 +24,7 @@ from .schemas import (
 from .seed import backfill_suppliers, build_search_text, seed_if_empty
 from .security import require_internal
 from .text import normalize
+from .weights import estimate_grams
 
 
 @asynccontextmanager
@@ -65,6 +66,7 @@ def to_product_out(product: Product) -> ProductOut:
         price=product.price,
         brand=product.brand,
         market_price=product.market_price,
+        weight_g=product.weight_g or estimate_grams(product.name, product.presentation, product.category_slug),
         is_viral=product.is_viral,
         is_trending=product.is_trending,
         is_active=product.is_active,
@@ -252,6 +254,8 @@ async def patch_product(
         product.cost_price = changes["cost_price"]
     if "price" in changes:
         product.price = changes["price"]
+    if "weight_g" in changes:
+        product.weight_g = changes["weight_g"]
 
     if "name" in changes or "benefits" in changes:
         product.search_text = build_search_text(product.ref, product.name, product.benefits or [])

@@ -2,13 +2,16 @@ import httpx
 
 INTERNAL_HEADERS = {"X-Internal-Token": "test-internal-token"}
 
+# Delivering one kilo or less to Bogotá, where checkout_order sends everything.
+BOGOTA_SHIPPING = 17000
+
 CATALOG_URL = "http://catalog.test"
 INVENTORY_URL = "http://inventory.test"
 BUSINESS_URL = "http://business.test"
 NOTIFICATIONS_URL = "http://notifications.test"
 
 
-def make_product(ref="VW-158", price=45000, is_active=True, name="Magnesium Complex 8 en 1", slug=None):
+def make_product(ref="VW-158", price=45000, is_active=True, name="Magnesium Complex 8 en 1", slug=None, weight_g=500):
     slug = slug or f"{name.lower().replace(' ', '-')}-{ref.lower()}"
     return {
         "ref": ref,
@@ -25,6 +28,7 @@ def make_product(ref="VW-158", price=45000, is_active=True, name="Magnesium Comp
         "advisor_tags": [],
         "image_url": f"/media/products/{slug}.webp",
         "price": price,
+        "weight_g": weight_g,
         "is_viral": True,
         "is_trending": False,
         "is_active": is_active,
@@ -79,6 +83,7 @@ async def checkout_order(client, respx_mock, token, ref="VW-158", **overrides):
         "customer_name": "María Pérez",
         "customer_phone": "300 111 2222",
         "customer_city": "Bogotá",
+        "customer_address": "Calle 18 # 25-40",
     }
     payload.update(overrides)
     return await client.post("/orders", json=payload)

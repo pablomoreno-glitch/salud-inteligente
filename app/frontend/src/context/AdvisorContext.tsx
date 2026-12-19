@@ -7,6 +7,7 @@ import {
 } from "react";
 import { api, ApiError } from "../lib/api";
 import type { AdvisorChatResponse } from "../types";
+import { trackEvent } from "../lib/analytics";
 import { functionalAllowed } from "../lib/consent";
 import { AdvisorContext, type AdvisorContextValue, type AdvisorDisplayMessage } from "./advisor";
 
@@ -57,7 +58,10 @@ export function AdvisorProvider({ children }: { children: ReactNode }) {
     saveConversation(messages);
   }, [messages]);
 
-  const open = useCallback(() => setIsOpen(true), []);
+  const open = useCallback(() => {
+    setIsOpen(true);
+    trackEvent("advisor_open");
+  }, []);
   const close = useCallback(() => setIsOpen(false), []);
   const clear = useCallback(() => {
     setMessages([]);

@@ -46,6 +46,8 @@ class Product(Base):
     supplier_store_price: Mapped[int | None] = mapped_column(Integer, nullable=True)
     market_price: Mapped[int | None] = mapped_column(Integer, nullable=True)
     market_source: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    # Measured shipping weight; when empty it is estimated from the presentation.
+    weight_g: Mapped[int | None] = mapped_column(Integer, nullable=True)
     has_photo: Mapped[bool] = mapped_column(Boolean, default=True)
     is_viral: Mapped[bool] = mapped_column(Boolean, default=False)
     is_trending: Mapped[bool] = mapped_column(Boolean, default=False)
